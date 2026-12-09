@@ -1,6 +1,8 @@
-import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import {
   type ActivityPoint,
+  type AdminGuildEntry,
+  type BlockedGuildEntry,
   type ChannelDetailDeltas,
   type ChannelDetailStats,
   type ChannelRecord,
@@ -49,6 +51,7 @@ import {
   compactionRuns,
   dailyActivity,
   dailyEmojiReactions,
+  guildBlocklist,
   guildIgnoredChannels,
   guildIgnoredRoles,
   guildInvites,
@@ -1084,20 +1087,35 @@ export class StatsRepository {
       ? this.client.db
           .select()
           .from(guilds)
-          .where(inArray(guilds.id, guildIds))
+          .where(and(inArray(guilds.id, guildIds), eq(guilds.botPresent, 1)))
           .orderBy(asc(guilds.name))
           .all()
-      : this.client.db.select().from(guilds).orderBy(asc(guilds.name)).all();
+      : this.client.db
+          .select()
+          .from(guilds)
+          .where(eq(guilds.botPresent, 1))
+          .orderBy(asc(guilds.name))
+          .all();
 
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      icon: r.icon,
-      memberCount: r.memberCount,
-      locale: r.locale === 'cs' ? 'cs' : 'en',
-      joinedAt: r.joinedAt,
-      updatedAt: r.updatedAt,
-    }));
+    const blockedSet = new Set(
+      this.client.db
+        .select({ guildId: guildBlocklist.guildId })
+        .from(guildBlocklist)
+        .all()
+        .map((b) => b.guildId),
+    );
+
+    return rows
+      .filter((r) => !blockedSet.has(r.id))
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        icon: r.icon,
+        memberCount: r.memberCount,
+        locale: r.locale === 'cs' ? 'cs' : 'en',
+        joinedAt: r.joinedAt,
+        updatedAt: r.updatedAt,
+      }));
   }
 
   async getGuildById(guildId: string): Promise<GuildRecord | null> {
@@ -3624,5 +3642,185 @@ export class StatsRepository {
       })),
       limit,
     );
+  }
+
+  async setGuildBotPresent(
+    guildId: string,
+    present: boolean,
+    now: number = Date.now(),
+  ): Promise<void> {
+    this.client.db
+      .update(guilds)
+      .set({
+        botPresent: present ? 1 : 0,
+        leaveRequestedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(guilds.id, guildId))
+      .run();
+  }
+
+  async requestGuildLeave(guildId: string, now: number = Date.now()): Promise<void> {
+    this.client.db
+      .update(guilds)
+      .set({
+        leaveRequestedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(guilds.id, guildId))
+      .run();
+  }
+
+  async getPendingLeaveGuildIds(): Promise<string[]> {
+    const rows = this.client.db
+      .select({ id: guilds.id })
+      .from(guilds)
+      .where(and(eq(guilds.botPresent, 1), isNotNull(guilds.leaveRequestedAt)))
+      .all();
+    return rows.map((r) => r.id);
+  }
+
+  async isGuildBlocked(guildId: string): Promise<boolean> {
+    const row = this.client.db
+      .select({ guildId: guildBlocklist.guildId })
+      .from(guildBlocklist)
+      .where(eq(guildBlocklist.guildId, guildId))
+      .get();
+    return Boolean(row);
+  }
+
+  async getBlockedGuildIds(): Promise<string[]> {
+    const rows = this.client.db
+      .select({ guildId: guildBlocklist.guildId })
+      .from(guildBlocklist)
+      .all();
+    return rows.map((r) => r.guildId);
+  }
+
+  async blockGuild(input: {
+    guildId: string;
+    reason?: string | null;
+    blockedBy: string;
+    blockedAt?: number;
+  }): Promise<BlockedGuildEntry> {
+    const blockedAt = input.blockedAt ?? Date.now();
+    const reason = input.reason?.trim() || null;
+
+    this.client.db
+      .insert(guildBlocklist)
+      .values({
+        guildId: input.guildId,
+        reason,
+        blockedBy: input.blockedBy,
+        blockedAt,
+      })
+      .onConflictDoUpdate({
+        target: guildBlocklist.guildId,
+        set: {
+          reason,
+          blockedBy: input.blockedBy,
+          blockedAt,
+        },
+      })
+      .run();
+
+    const guildRow = this.client.db
+      .select({ name: guilds.name })
+      .from(guilds)
+      .where(eq(guilds.id, input.guildId))
+      .get();
+
+    return {
+      guildId: input.guildId,
+      guildName: guildRow?.name ?? null,
+      reason,
+      blockedBy: input.blockedBy,
+      blockedAt,
+    };
+  }
+
+  async unblockGuild(guildId: string): Promise<boolean> {
+    const res = this.client.db
+      .delete(guildBlocklist)
+      .where(eq(guildBlocklist.guildId, guildId))
+      .run();
+    return res.changes > 0;
+  }
+
+  async listBlockedGuilds(): Promise<BlockedGuildEntry[]> {
+    const rows = this.client.db
+      .select({
+        guildId: guildBlocklist.guildId,
+        guildName: guilds.name,
+        reason: guildBlocklist.reason,
+        blockedBy: guildBlocklist.blockedBy,
+        blockedAt: guildBlocklist.blockedAt,
+      })
+      .from(guildBlocklist)
+      .leftJoin(guilds, eq(guildBlocklist.guildId, guilds.id))
+      .orderBy(desc(guildBlocklist.blockedAt))
+      .all();
+
+    return rows.map((r) => ({
+      guildId: r.guildId,
+      guildName: r.guildName ?? null,
+      reason: r.reason ?? null,
+      blockedBy: r.blockedBy,
+      blockedAt: r.blockedAt,
+    }));
+  }
+
+  async listAdminGuilds(now: Date = new Date()): Promise<AdminGuildEntry[]> {
+    const startDay = toDayBucket(addDaysUtc(now, -29));
+    const endDay = toDayBucket(now);
+
+    const guildRows = this.client.db.select().from(guilds).all();
+    const blockRows = this.client.db.select().from(guildBlocklist).all();
+    const blockMap = new Map(blockRows.map((b) => [b.guildId, b]));
+
+    const activityRows = this.client.db
+      .select({
+        guildId: dailyActivity.guildId,
+        messages: sql<number>`COALESCE(SUM(${dailyActivity.messageCount}), 0)`,
+        voiceMinutes: sql<number>`COALESCE(SUM(${dailyActivity.voiceMinutes}), 0)`,
+      })
+      .from(dailyActivity)
+      .where(and(gte(dailyActivity.dayBucket, startDay), lte(dailyActivity.dayBucket, endDay)))
+      .groupBy(dailyActivity.guildId)
+      .all();
+    const activityMap = new Map(
+      activityRows.map((a) => [
+        a.guildId,
+        { messages: Number(a.messages), voiceMinutes: Number(a.voiceMinutes) },
+      ]),
+    );
+
+    return guildRows
+      .map((g): AdminGuildEntry => {
+        const block = blockMap.get(g.id);
+        const act = activityMap.get(g.id);
+        return {
+          id: g.id,
+          name: g.name,
+          icon: g.icon,
+          memberCount: g.memberCount,
+          locale: g.locale === 'cs' ? 'cs' : 'en',
+          botPresent: g.botPresent === 1,
+          leaveRequestedAt: g.leaveRequestedAt ?? null,
+          blocked: Boolean(block),
+          blockReason: block?.reason ?? null,
+          blockedAt: block?.blockedAt ?? null,
+          messages30d: act?.messages ?? 0,
+          voiceMinutes30d: act?.voiceMinutes ?? 0,
+          joinedAt: g.joinedAt,
+          updatedAt: g.updatedAt,
+        };
+      })
+      .sort((a, b) => {
+        if (b.botPresent !== a.botPresent) return Number(b.botPresent) - Number(a.botPresent);
+        if (a.blocked !== b.blocked) return Number(a.blocked) - Number(b.blocked);
+        if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
+        return a.name.localeCompare(b.name);
+      });
   }
 }

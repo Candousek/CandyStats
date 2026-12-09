@@ -12,6 +12,8 @@ export const guilds = sqliteTable('guilds', {
   icon: text('icon'),
   memberCount: integer('member_count').notNull().default(0),
   locale: text('locale').notNull().default('en'),
+  botPresent: integer('bot_present').notNull().default(1),
+  leaveRequestedAt: integer('leave_requested_at'),
   joinedAt: integer('joined_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
@@ -385,3 +387,10 @@ export const monthlyEmojiReactions = sqliteTable(
     index('monthly_emoji_guild_idx').on(table.guildId, table.monthBucket),
   ],
 );
+
+export const guildBlocklist = sqliteTable('guild_blocklist', {
+  guildId: text('guild_id').primaryKey(),
+  reason: text('reason'),
+  blockedBy: text('blocked_by').notNull(),
+  blockedAt: integer('blocked_at').notNull(),
+});

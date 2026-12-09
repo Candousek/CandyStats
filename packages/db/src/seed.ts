@@ -12,6 +12,7 @@ import {
   compactionRuns,
   dailyActivity,
   dailyEmojiReactions,
+  guildBlocklist,
   guildIgnoredChannels,
   guildIgnoredRoles,
   guildInvites,
@@ -144,6 +145,7 @@ export async function seedDummyData(
       client.db.delete(activeVoiceSessions).run();
       client.db.delete(dailyEmojiReactions).run();
       client.db.delete(monthlyEmojiReactions).run();
+      client.db.delete(guildBlocklist).run();
       client.db.delete(guildIgnoredChannels).run();
       client.db.delete(guildIgnoredRoles).run();
       client.db.delete(guildSettings).run();
@@ -204,6 +206,8 @@ export async function seedDummyData(
           icon: guildDef.icon,
           memberCount: guildDef.memberCount,
           locale: guildDef.locale,
+          botPresent: 1,
+          leaveRequestedAt: null,
           joinedAt,
           updatedAt: nowMs,
         })

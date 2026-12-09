@@ -434,4 +434,69 @@ describe('StatsRepository', () => {
     const emojis = await repo.getGuildTopEmojis('g1', customRange, 10, now);
     expect(emojis[0]?.count).toBe(1);
   });
+
+  it('manages bot presence, pending leave requests, and guild blocklist', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Active Guild', memberCount: 100 });
+    await repo.upsertGuild({ id: 'g2', name: 'Bad Guild', memberCount: 50 });
+    await repo.upsertUser({ id: 'u1', username: 'vojta' });
+    await repo.upsertChannel({ id: 'c1', guildId: 'g1', name: 'general', type: 0 });
+    await repo.recordMessage({
+      guildId: 'g1',
+      userId: 'u1',
+      channelId: 'c1',
+      wordCount: 3,
+      timestamp: now.getTime(),
+    });
+
+    await repo.blockGuild({
+      guildId: 'g2',
+      reason: 'Spam network',
+      blockedBy: 'owner1',
+      blockedAt: now.getTime(),
+    });
+    // Proactive block for an unseen guild ID
+    await repo.blockGuild({
+      guildId: '999999999999999999',
+      reason: 'Pre-blocked',
+      blockedBy: 'owner1',
+      blockedAt: now.getTime() + 1000,
+    });
+
+    expect(await repo.isGuildBlocked('g2')).toBe(true);
+    expect(await repo.isGuildBlocked('g1')).toBe(false);
+    expect(await repo.getBlockedGuildIds()).toHaveLength(2);
+
+    // listGuilds excludes blocked and left guilds, while listAdminGuilds includes all
+    expect((await repo.listGuilds()).map((g) => g.id)).toEqual(['g1']);
+
+    await repo.requestGuildLeave('g1', now.getTime());
+    expect(await repo.getPendingLeaveGuildIds()).toEqual(['g1']);
+
+    await repo.setGuildBotPresent('g1', false, now.getTime());
+    expect(await repo.getPendingLeaveGuildIds()).toEqual([]);
+    expect(await repo.listGuilds()).toEqual([]);
+
+    const adminList = await repo.listAdminGuilds(now);
+    expect(adminList).toHaveLength(2);
+    expect(adminList.find((g) => g.id === 'g1')).toMatchObject({
+      botPresent: false,
+      blocked: false,
+      messages30d: 1,
+    });
+    expect(adminList.find((g) => g.id === 'g2')).toMatchObject({
+      botPresent: true,
+      blocked: true,
+      blockReason: 'Spam network',
+    });
+
+    const blocklist = await repo.listBlockedGuilds();
+    expect(blocklist).toHaveLength(2);
+    expect(blocklist[0]?.guildId).toBe('999999999999999999');
+    expect(blocklist[0]?.guildName).toBeNull();
+
+    expect(await repo.unblockGuild('g2')).toBe(true);
+    expect(await repo.unblockGuild('g2')).toBe(false);
+    await repo.setGuildBotPresent('g1', true, now.getTime());
+    expect((await repo.listGuilds()).map((g) => g.id)).toEqual(['g1', 'g2']);
+  });
 });

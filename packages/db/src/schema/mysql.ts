@@ -13,6 +13,8 @@ export const guilds = mysqlTable('guilds', {
   icon: varchar('icon', { length: 128 }),
   memberCount: int('member_count').notNull().default(0),
   locale: varchar('locale', { length: 8 }).notNull().default('en'),
+  botPresent: int('bot_present').notNull().default(1),
+  leaveRequestedAt: bigint('leave_requested_at', { mode: 'number' }),
   joinedAt: bigint('joined_at', { mode: 'number' }).notNull(),
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
 });
@@ -392,3 +394,10 @@ export const monthlyEmojiReactions = mysqlTable(
     index('monthly_emoji_guild_idx').on(table.guildId, table.monthBucket),
   ],
 );
+
+export const guildBlocklist = mysqlTable('guild_blocklist', {
+  guildId: varchar('guild_id', { length: 32 }).primaryKey(),
+  reason: varchar('reason', { length: 255 }),
+  blockedBy: varchar('blocked_by', { length: 32 }).notNull(),
+  blockedAt: bigint('blocked_at', { mode: 'number' }).notNull(),
+});

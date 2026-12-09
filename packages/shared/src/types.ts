@@ -308,3 +308,28 @@ export interface TopEmojiEntry {
   uniqueUsers: number;
   sharePercent: number;
 }
+
+export interface BlockedGuildEntry {
+  guildId: string;
+  guildName: string | null;
+  reason: string | null;
+  blockedBy: string;
+  blockedAt: number;
+}
+
+export interface AdminGuildEntry {
+  id: string;
+  name: string;
+  icon: string | null;
+  memberCount: number;
+  locale: Locale;
+  botPresent: boolean;
+  leaveRequestedAt: number | null;
+  blocked: boolean;
+  blockReason: string | null;
+  blockedAt: number | null;
+  messages30d: number;
+  voiceMinutes30d: number;
+  joinedAt: number;
+  updatedAt: number;
+}
