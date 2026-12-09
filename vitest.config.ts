@@ -9,6 +9,7 @@ export default defineConfig({
     alias: {
       '@candystats/shared': path.resolve(rootDir, 'packages/shared/src/index.ts'),
       '@candystats/db': path.resolve(rootDir, 'packages/db/src/index.ts'),
+      '@': path.resolve(rootDir, 'apps/web/src'),
     },
   },
   test: {

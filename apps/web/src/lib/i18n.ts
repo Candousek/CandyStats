@@ -1,0 +1,335 @@
+import { cookies } from 'next/headers';
+import type { Locale } from '@candystats/shared';
+import { LOCALE_COOKIE_NAME } from './session.js';
+
+export interface WebDictionary {
+  appName: string;
+  nav: {
+    servers: string;
+    signOut: string;
+    demoBadge: string;
+    switchTheme: string;
+    adminRole: string;
+    memberRole: string;
+  };
+  login: {
+    heading: string;
+    subheading: string;
+    discordButton: string;
+    oauthUnconfigured: string;
+    demoHeading: string;
+    demoAdmin: string;
+    demoMember: string;
+    errorGeneric: string;
+  };
+  servers: {
+    title: string;
+    subtitle: string;
+    empty: string;
+    members: string;
+    openDashboard: string;
+    adminScopeNote: string;
+    memberScopeNote: string;
+  };
+  dashboard: {
+    backToServers: string;
+    tabServer: string;
+    tabPersonal: string;
+    memberNotice: string;
+    noPersonalStats: string;
+    ranges: {
+      '7d': string;
+      '30d': string;
+      '90d': string;
+      '1y': string;
+      all: string;
+    };
+    kpi: {
+      messages: string;
+      voiceTime: string;
+      activeUsers: string;
+      activeChannels: string;
+      wordsAvg: string;
+      reactionsFiles: string;
+      rank: string;
+      streak: string;
+      activeDays: string;
+      dailyAvg: string;
+      sessions: string;
+      bestStreak: string;
+    };
+    charts: {
+      activityTitle: string;
+      messagesLabel: string;
+      voiceLabel: string;
+      bothLabel: string;
+      channelsTitle: string;
+      allChannels: string;
+      textChannels: string;
+      voiceChannels: string;
+      heatmapTitle: string;
+      heatmapSubtitle: string;
+      growthTitle: string;
+      joins: string;
+      leaves: string;
+      noData: string;
+    };
+    leaderboard: {
+      title: string;
+      searchPlaceholder: string;
+      sortMessages: string;
+      sortVoice: string;
+      colRank: string;
+      colUser: string;
+      colMessages: string;
+      colVoice: string;
+      colActiveDays: string;
+      colStreak: string;
+      empty: string;
+    };
+    channelsTable: {
+      colChannel: string;
+      colShare: string;
+      colMessages: string;
+      colVoice: string;
+      empty: string;
+    };
+    personal: {
+      favoriteText: string;
+      favoriteVoice: string;
+      none: string;
+      myChannelsTitle: string;
+    };
+    retention: {
+      title: string;
+      lastCompaction: string;
+      neverRan: string;
+      policySummary: string;
+    };
+  };
+}
+
+export const webDictionaries: Record<Locale, WebDictionary> = {
+  en: {
+    appName: 'CandyStats',
+    nav: {
+      servers: 'Servers',
+      signOut: 'Sign out',
+      demoBadge: 'Demo',
+      switchTheme: 'Toggle color theme',
+      adminRole: 'Admin',
+      memberRole: 'Member',
+    },
+    login: {
+      heading: 'Server & Member Analytics',
+      subheading: 'Sign in with Discord to inspect server activity or your personal statistics.',
+      discordButton: 'Continue with Discord',
+      oauthUnconfigured: 'Discord OAuth2 credentials are not configured in .env.',
+      demoHeading: 'Local Testing',
+      demoAdmin: 'Demo as Admin',
+      demoMember: 'Demo as Member',
+      errorGeneric: 'Authentication failed. Please try again.',
+    },
+    servers: {
+      title: 'Select a Server',
+      subtitle: 'Only servers where CandyStats is active are listed.',
+      empty: 'No mutual servers with tracked data were found.',
+      members: 'members',
+      openDashboard: 'Open stats',
+      adminScopeNote: 'Full server overview & member leaderboards',
+      memberScopeNote: 'Personal statistics only',
+    },
+    dashboard: {
+      backToServers: 'All servers',
+      tabServer: 'Server Overview',
+      tabPersonal: 'My Stats',
+      memberNotice: 'Member view — only your personal statistics on this server are shown.',
+      noPersonalStats: 'No activity recorded for your account in this server yet.',
+      ranges: {
+        '7d': '7d',
+        '30d': '30d',
+        '90d': '90d',
+        '1y': '1y',
+        all: 'All',
+      },
+      kpi: {
+        messages: 'Messages',
+        voiceTime: 'Voice time',
+        activeUsers: 'Active users',
+        activeChannels: 'Active channels',
+        wordsAvg: 'avg words/msg',
+        reactionsFiles: 'reactions / files',
+        rank: 'Server rank',
+        streak: 'Current streak',
+        activeDays: 'active days',
+        dailyAvg: '/ day',
+        sessions: 'sessions',
+        bestStreak: 'best',
+      },
+      charts: {
+        activityTitle: 'Activity Timeline',
+        messagesLabel: 'Messages',
+        voiceLabel: 'Voice (min)',
+        bothLabel: 'Both',
+        channelsTitle: 'Channel Breakdown',
+        allChannels: 'All',
+        textChannels: 'Text',
+        voiceChannels: 'Voice',
+        heatmapTitle: 'Hourly Activity Heatmap (UTC · 30d)',
+        heatmapSubtitle: 'Combined messages and voice intensity by weekday and hour',
+        growthTitle: 'Member Joins & Leaves',
+        joins: 'Joins',
+        leaves: 'Leaves',
+        noData: 'No data for the selected range.',
+      },
+      leaderboard: {
+        title: 'Most Active Members',
+        searchPlaceholder: 'Filter by username...',
+        sortMessages: 'By messages',
+        sortVoice: 'By voice',
+        colRank: '#',
+        colUser: 'Member',
+        colMessages: 'Messages',
+        colVoice: 'Voice',
+        colActiveDays: 'Days',
+        colStreak: 'Streak',
+        empty: 'No matching members found.',
+      },
+      channelsTable: {
+        colChannel: 'Channel',
+        colShare: 'Share',
+        colMessages: 'Messages',
+        colVoice: 'Voice',
+        empty: 'No channel activity recorded.',
+      },
+      personal: {
+        favoriteText: 'Top text channel',
+        favoriteVoice: 'Top voice channel',
+        none: 'None',
+        myChannelsTitle: 'Your Top Channels',
+      },
+      retention: {
+        title: 'Data Compaction',
+        lastCompaction: 'Last run',
+        neverRan: 'Not run yet',
+        policySummary: '30d hourly · 365d daily · monthly archive',
+      },
+    },
+  },
+  cs: {
+    appName: 'CandyStats',
+    nav: {
+      servers: 'Servery',
+      signOut: 'Odhlásit',
+      demoBadge: 'Demo',
+      switchTheme: 'Přepnout barevný motiv',
+      adminRole: 'Admin',
+      memberRole: 'Člen',
+    },
+    login: {
+      heading: 'Analytika serverů a členů',
+      subheading: 'Přihlas se přes Discord pro zobrazení statistik serveru nebo tvých osobních dat.',
+      discordButton: 'Pokračovat přes Discord',
+      oauthUnconfigured: 'Discord OAuth2 údaje nejsou v .env nakonfigurované.',
+      demoHeading: 'Lokální testování',
+      demoAdmin: 'Demo jako Admin',
+      demoMember: 'Demo jako Člen',
+      errorGeneric: 'Přihlášení se nezdařilo. Zkus to prosím znovu.',
+    },
+    servers: {
+      title: 'Vyber server',
+      subtitle: 'Zobrazeny jsou pouze servery, na kterých běží CandyStats.',
+      empty: 'Nebyly nalezeny žádné společné servery se statistikami.',
+      members: 'členů',
+      openDashboard: 'Otevřít statistiky',
+      adminScopeNote: 'Kompletní statistiky serveru a žebříčky',
+      memberScopeNote: 'Pouze tvoje osobní statistiky',
+    },
+    dashboard: {
+      backToServers: 'Všechny servery',
+      tabServer: 'Přehled serveru',
+      tabPersonal: 'Moje statistiky',
+      memberNotice: 'Členský režim — vidíš pouze své vlastní statistiky na tomto serveru.',
+      noPersonalStats: 'Pro tvůj účet zatím na tomto serveru nejsou zaznamenaná data.',
+      ranges: {
+        '7d': '7d',
+        '30d': '30d',
+        '90d': '90d',
+        '1y': '1r',
+        all: 'Vše',
+      },
+      kpi: {
+        messages: 'Zprávy',
+        voiceTime: 'Čas ve voice',
+        activeUsers: 'Aktivní uživatelé',
+        activeChannels: 'Aktivní kanály',
+        wordsAvg: 'průměr slov/zpráva',
+        reactionsFiles: 'reakcí / příloh',
+        rank: 'Pořadí na serveru',
+        streak: 'Aktuální série',
+        activeDays: 'aktivních dnů',
+        dailyAvg: '/ den',
+        sessions: 'relací',
+        bestStreak: 'rekord',
+      },
+      charts: {
+        activityTitle: 'Časová osa aktivity',
+        messagesLabel: 'Zprávy',
+        voiceLabel: 'Voice (min)',
+        bothLabel: 'Obojí',
+        channelsTitle: 'Aktivita po kanálech',
+        allChannels: 'Vše',
+        textChannels: 'Text',
+        voiceChannels: 'Voice',
+        heatmapTitle: 'Hodinová heatmapa (UTC · 30d)',
+        heatmapSubtitle: 'Kombinovaná intenzita zpráv a voice podle dne v týdnu a hodiny',
+        growthTitle: 'Příchody a odchody členů',
+        joins: 'Příchody',
+        leaves: 'Odchody',
+        noData: 'Pro vybrané období nejsou žádná data.',
+      },
+      leaderboard: {
+        title: 'Nejaktivnější členové',
+        searchPlaceholder: 'Filtrovat uživatele...',
+        sortMessages: 'Podle zpráv',
+        sortVoice: 'Podle voice',
+        colRank: '#',
+        colUser: 'Člen',
+        colMessages: 'Zprávy',
+        colVoice: 'Voice',
+        colActiveDays: 'Dny',
+        colStreak: 'Série',
+        empty: 'Žádní odpovídající členové.',
+      },
+      channelsTable: {
+        colChannel: 'Kanál',
+        colShare: 'Podíl',
+        colMessages: 'Zprávy',
+        colVoice: 'Voice',
+        empty: 'Žádná aktivita v kanálech.',
+      },
+      personal: {
+        favoriteText: 'Nejaktivnější textový kanál',
+        favoriteVoice: 'Nejaktivnější voice kanál',
+        none: 'Žádný',
+        myChannelsTitle: 'Tvoje nejaktivnější kanály',
+      },
+      retention: {
+        title: 'Kompaktace dat',
+        lastCompaction: 'Poslední běh',
+        neverRan: 'Zatím neproběhla',
+        policySummary: '30d hodinové · 365d denní · měsíční archiv',
+      },
+    },
+  },
+};
+
+export function getDictionary(locale: Locale): WebDictionary {
+  return webDictionaries[locale] ?? webDictionaries.en;
+}
+
+export async function getLocaleFromCookies(): Promise<Locale> {
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(LOCALE_COOKIE_NAME)?.value;
+  return raw === 'cs' ? 'cs' : 'en';
+}

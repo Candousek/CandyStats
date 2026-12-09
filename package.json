@@ -29,11 +29,14 @@
     "vitest": "^3.1.3"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/db/tsconfig.json && tsc --noEmit -p apps/bot/tsconfig.json",
+    "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/db/tsconfig.json && tsc --noEmit -p apps/bot/tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "bot:dev": "npm --workspace=@candystats/bot run dev",
     "bot:start": "npm --workspace=@candystats/bot run start",
+    "web:dev": "npm --workspace=@candystats/web run dev",
+    "web:build": "npm --workspace=@candystats/web run build",
+    "web:start": "npm --workspace=@candystats/web run start",
     "db:generate": "npm --workspace=@candystats/db run generate",
     "db:migrate": "npm --workspace=@candystats/db run migrate",
     "db:seed": "npm --workspace=@candystats/db run seed",
