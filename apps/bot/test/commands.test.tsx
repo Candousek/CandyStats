@@ -28,6 +28,7 @@ import { settingsCommand } from '../src/commands/settings.js';
 import { statsCommand } from '../src/commands/stats.js';
 import { serverRangeComponent } from '../src/components/server-range.js';
 import { statsRangeComponent } from '../src/components/stats-range.js';
+import { guildBlocklistInhibitor } from '../src/inhibitors/guild-blocklist.js';
 import { csLocale, enLocale } from '../src/locales/index.js';
 import { ActivityTracker } from '../src/services/activity-tracker.js';
 import { InviteTracker } from '../src/services/invite-tracker.js';
@@ -348,5 +349,31 @@ describe('Bot Commands & Components', () => {
     const serialized = JSON.stringify(allowed.getLastReply());
     expect(serialized).toContain('candy-inv');
     expect(serialized).toContain('Server Invites');
+  });
+
+  it('denies commands via guildBlocklistInhibitor when server is blocklisted', async () => {
+    void guildBlocklistInhibitor;
+    const client = makeClient();
+    const runner = new InhibitorRunner();
+
+    const okCtx = createMockCommandContext({
+      client,
+      command: statsCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+    });
+    expect((await runner.run(okCtx.ctx, statsCommand, InhibitorScope.Command)).allowed).toBe(true);
+
+    await stats.blockGuild({ guildId: 'g1', reason: 'Disabled', blockedBy: 'owner1' });
+
+    const blockedCtx = createMockCommandContext({
+      client,
+      command: statsCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+    });
+    const res = await runner.run(blockedCtx.ctx, statsCommand, InhibitorScope.Command);
+    expect(res.allowed).toBe(false);
+    if (!res.allowed) {
+      expect(res.reason).toContain('disabled by the bot administrator');
+    }
   });
 });

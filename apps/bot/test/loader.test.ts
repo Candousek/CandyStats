@@ -16,12 +16,14 @@ import '../src/commands/settings.js';
 import '../src/commands/stats.js';
 import '../src/components/server-range.js';
 import '../src/components/stats-range.js';
+import '../src/inhibitors/guild-blocklist.js';
 import '../src/listeners/error-logging.js';
 import '../src/listeners/guild-lifecycle.js';
 import '../src/listeners/message-create.js';
 import '../src/listeners/reaction-add.js';
 import '../src/listeners/ready.js';
 import '../src/listeners/voice-state-update.js';
+import '../src/tasks/admin-sync.js';
 import '../src/tasks/daily-compaction.js';
 import '../src/tasks/voice-flush.js';
 
@@ -57,10 +59,11 @@ describe('Bot Client & Module Registration', () => {
       'stats_range',
     ]);
     expect(Registry.getAllTasks().map((t) => t.name).sort()).toEqual([
+      'admin_sync',
       'daily_compaction',
       'voice_flush',
     ]);
-    expect(Registry.getAllListeners().length).toBeGreaterThanOrEqual(14);
+    expect(Registry.getAllListeners().length).toBeGreaterThanOrEqual(17);
 
     await client.services.stats.upsertGuild({
       id: 'g-cs',

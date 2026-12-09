@@ -368,4 +368,30 @@ describe('ActivityTracker', () => {
     expect(top.find((e) => e.emojiKey === '🔥')?.count).toBe(1);
     expect(top.find((e) => e.emojiKey === '888')?.animated).toBe(true);
   });
+
+  it('drops messages, reactions, voice sessions, and member events in blocklisted guilds', async () => {
+    const t0 = new Date('2026-12-09T12:00:00.000Z').getTime();
+    await repo.upsertGuild({ id: 'g1', name: 'Blocked Server' });
+    await repo.blockGuild({ guildId: 'g1', reason: 'Blocked', blockedBy: 'owner1', blockedAt: t0 });
+    tracker.invalidateGuildSettings('g1');
+
+    await tracker.handleMessage({
+      guild,
+      author: human,
+      channel: textChannel,
+      content: 'blocked message',
+      attachmentCount: 0,
+      createdTimestamp: t0,
+    });
+    await tracker.handleReactionAdd({ guild, user: human, channel: textChannel }, t0);
+    await tracker.handleMemberJoin(guild, t0);
+    await tracker.handleVoiceStateUpdate(
+      { guild, user: human, channel: null, mute: false, deaf: false },
+      { guild, user: human, channel: voiceA, mute: false, deaf: false },
+      t0,
+    );
+
+    expect(await repo.getUserGuildStats('g1', 'u1', '7d', new Date(t0))).toBeNull();
+    expect(await repo.getActiveVoiceSession('g1', 'u1')).toBeNull();
+  });
 });

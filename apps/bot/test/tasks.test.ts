@@ -1,5 +1,5 @@
 import { createMockClient } from '@candousek/candyhandler/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   StatsRepository,
   applySqliteMigrations,
@@ -9,6 +9,7 @@ import {
 import { Logger } from '@candystats/shared';
 import { ActivityTracker } from '../src/services/activity-tracker.js';
 import { InviteTracker } from '../src/services/invite-tracker.js';
+import { adminSyncTask } from '../src/tasks/admin-sync.js';
 import { dailyCompactionTask } from '../src/tasks/daily-compaction.js';
 import { voiceFlushTask } from '../src/tasks/voice-flush.js';
 
@@ -82,5 +83,45 @@ describe('Bot Tasks', () => {
 
     const nextRun = dailyCompactionTask.getNextRunDate(new Date('2026-12-09T02:00:00.000Z'));
     expect(nextRun.toISOString()).toBe('2026-12-09T03:30:00.000Z');
+  });
+
+  it('adminSyncTask leaves blocklisted and leave-requested guilds', async () => {
+    await stats.upsertGuild({ id: 'g-block', name: 'Blocked Guild' });
+    await stats.upsertGuild({ id: 'g-leave', name: 'Leave Guild' });
+    await stats.blockGuild({ guildId: 'g-block', reason: 'Abuse', blockedBy: 'owner1' });
+    await stats.requestGuildLeave('g-leave');
+
+    const leaveBlock = vi.fn(async () => {});
+    const leaveReq = vi.fn(async () => {});
+
+    const client = createMockClient({
+      services: {
+        dbClient,
+        stats,
+        tracker,
+        inviteTracker,
+        appLogger: new Logger('test', { level: 'silent' }),
+      },
+    });
+
+    (client.guilds.cache as unknown as Map<string, unknown>).set('g-block', {
+      id: 'g-block',
+      name: 'Blocked Guild',
+      leave: leaveBlock,
+    });
+    (client.guilds.cache as unknown as Map<string, unknown>).set('g-leave', {
+      id: 'g-leave',
+      name: 'Leave Guild',
+      leave: leaveReq,
+    });
+
+    await adminSyncTask.run(client);
+
+    expect(leaveBlock).toHaveBeenCalledTimes(1);
+    expect(leaveReq).toHaveBeenCalledTimes(1);
+    expect(await stats.getPendingLeaveGuildIds()).toEqual([]);
+    const adminList = await stats.listAdminGuilds();
+    expect(adminList.find((g) => g.id === 'g-block')?.botPresent).toBe(false);
+    expect(adminList.find((g) => g.id === 'g-leave')?.botPresent).toBe(false);
   });
 });

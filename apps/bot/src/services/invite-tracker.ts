@@ -191,6 +191,10 @@ export class InviteTracker {
       return null;
     }
 
+    if (await this.repo.isGuildBlocked(guild.id)) {
+      return null;
+    }
+
     const settings = await this.repo.getGuildSettings(guild.id);
     if (!settings.trackInvites) {
       this.setGuildCache(guild.id, currentInvites);

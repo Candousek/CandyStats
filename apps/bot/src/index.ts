@@ -23,12 +23,17 @@ async function main() {
   applySqliteMigrations(dbClient);
 
   const devGuildId = process.env.DEV_GUILD_ID?.trim();
-  const ownerId = process.env.BOT_OWNER_ID?.trim();
+  const ownerIds = [
+    ...(process.env.BOT_OWNER_ID ? [process.env.BOT_OWNER_ID] : []),
+    ...(process.env.BOT_OWNER_IDS ? process.env.BOT_OWNER_IDS.split(',') : []),
+  ]
+    .map((id) => id.trim())
+    .filter(Boolean);
 
   const client = createBotClient({
     dbClient,
     devGuilds: devGuildId ? [devGuildId] : undefined,
-    owners: ownerId ? [ownerId] : undefined,
+    owners: ownerIds.length > 0 ? ownerIds : undefined,
     devWatch: process.env.NODE_ENV !== 'production',
   });
 

@@ -14,11 +14,29 @@ export const guildCreateListener = new Listener({
   name: 'stats_guild_create',
   event: Events.GuildCreate,
   run: async (guild) => {
-    const { tracker, inviteTracker, appLogger } = getBotServices(
+    const { stats, tracker, inviteTracker, appLogger } = getBotServices(
       guild.client as unknown as CandyClient,
     );
+    if (await stats.isGuildBlocked(guild.id)) {
+      appLogger.warn('Joined blocklisted guild; leaving immediately', {
+        guildId: guild.id,
+        guildName: guild.name,
+      });
+      try {
+        await guild.leave();
+      } catch (err) {
+        appLogger.error('Failed to leave blocklisted guild on GuildCreate', err, {
+          guildId: guild.id,
+        });
+      }
+      await stats.setGuildBotPresent(guild.id, false);
+      tracker.invalidateGuildSettings(guild.id);
+      return;
+    }
+
     const trackableGuild = toTrackableGuild(guild);
     await tracker.syncGuildMetadata(trackableGuild, Date.now(), true);
+    await stats.setGuildBotPresent(guild.id, true);
 
     for (const channel of guild.channels.cache.values()) {
       await tracker.handleChannelUpdate(toTrackableChannel(guild.id, channel));
@@ -149,5 +167,16 @@ export const roleDeleteListener = new Listener({
     if (role.id === role.guild.id) return;
     const { tracker } = getBotServices(role.client as unknown as CandyClient);
     await tracker.handleRoleDelete(role.id);
+  },
+});
+
+export const guildDeleteListener = new Listener({
+  name: 'stats_guild_delete',
+  event: Events.GuildDelete,
+  run: async (guild) => {
+    const { stats, tracker, appLogger } = getBotServices(guild.client as unknown as CandyClient);
+    await stats.setGuildBotPresent(guild.id, false);
+    tracker.invalidateGuildSettings(guild.id);
+    appLogger.info('Bot removed from guild', { guildId: guild.id, guildName: guild.name });
   },
 });

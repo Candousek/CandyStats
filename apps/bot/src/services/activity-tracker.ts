@@ -83,6 +83,7 @@ const DEFAULT_SETTINGS_TTL_MS = 5_000;
 
 interface CachedGuildSettings {
   settings: GuildSettings;
+  blocked: boolean;
   fetchedAt: number;
 }
 
@@ -109,18 +110,32 @@ export class ActivityTracker {
     }
   }
 
-  private async getSettings(guildId: string, now: number): Promise<GuildSettings> {
+  private async getGuildPolicy(
+    guildId: string,
+    now: number,
+  ): Promise<{ settings: GuildSettings; blocked: boolean }> {
     if (this.settingsCacheTtlMs > 0) {
       const cached = this.settingsCache.get(guildId);
       if (cached && now - cached.fetchedAt < this.settingsCacheTtlMs) {
-        return cached.settings;
+        return { settings: cached.settings, blocked: cached.blocked };
       }
     }
-    const settings = await this.repo.getGuildSettings(guildId);
+    const [settings, blocked] = await Promise.all([
+      this.repo.getGuildSettings(guildId),
+      this.repo.isGuildBlocked(guildId),
+    ]);
     if (this.settingsCacheTtlMs > 0) {
-      this.settingsCache.set(guildId, { settings, fetchedAt: now });
+      this.settingsCache.set(guildId, { settings, blocked, fetchedAt: now });
     }
-    return settings;
+    return { settings, blocked };
+  }
+
+  private async getSettings(guildId: string, now: number): Promise<GuildSettings> {
+    return (await this.getGuildPolicy(guildId, now)).settings;
+  }
+
+  async isGuildBlocked(guildId: string, now: number = Date.now()): Promise<boolean> {
+    return (await this.getGuildPolicy(guildId, now)).blocked;
   }
 
   private isChannelIgnored(settings: GuildSettings, channel: TrackableChannelInfo): boolean {
@@ -183,11 +198,13 @@ export class ActivityTracker {
     if (message.author.bot || !message.guild) return;
 
     const timestamp = now ?? message.createdTimestamp;
+    const { settings, blocked } = await this.getGuildPolicy(message.guild.id, timestamp);
+    if (blocked) return;
+
     await this.syncGuildMetadata(message.guild, timestamp);
     await this.syncUserMetadata(message.author, timestamp);
     await this.syncChannelMetadata(message.channel, timestamp);
 
-    const settings = await this.getSettings(message.guild.id, timestamp);
     if (
       !settings.trackMessages ||
       this.isChannelIgnored(settings, message.channel) ||
@@ -209,11 +226,13 @@ export class ActivityTracker {
   async handleReactionAdd(reaction: TrackableReaction, now: number = Date.now()): Promise<void> {
     if (reaction.user.bot || !reaction.guild) return;
 
+    const { settings, blocked } = await this.getGuildPolicy(reaction.guild.id, now);
+    if (blocked) return;
+
     await this.syncGuildMetadata(reaction.guild, now);
     await this.syncUserMetadata(reaction.user, now);
     await this.syncChannelMetadata(reaction.channel, now);
 
-    const settings = await this.getSettings(reaction.guild.id, now);
     if (
       !settings.trackReactions ||
       this.isChannelIgnored(settings, reaction.channel) ||
@@ -254,12 +273,14 @@ export class ActivityTracker {
     if (newState.user.bot) return;
 
     const guild = newState.guild;
-    await this.syncGuildMetadata(guild, now);
-    await this.syncUserMetadata(newState.user, now);
+    const { settings, blocked } = await this.getGuildPolicy(guild.id, now);
+    if (!blocked) {
+      await this.syncGuildMetadata(guild, now);
+      await this.syncUserMetadata(newState.user, now);
+    }
 
-    const settings = await this.getSettings(guild.id, now);
     const oldChannel = this.resolveTrackedChannel(guild, oldState.channel, settings);
-    const roleBlocked = this.hasIgnoredRole(settings, newState.roleIds);
+    const roleBlocked = blocked || this.hasIgnoredRole(settings, newState.roleIds);
     const newChannel =
       !settings.trackVoice || roleBlocked
         ? null
@@ -309,22 +330,25 @@ export class ActivityTracker {
     snapshot: TrackableGuildVoiceSnapshot,
     now: number = Date.now(),
   ): Promise<{ closed: number; started: number }> {
-    await this.syncGuildMetadata(snapshot.guild, now, true);
+    const { settings, blocked } = await this.getGuildPolicy(snapshot.guild.id, now);
+    if (!blocked) {
+      await this.syncGuildMetadata(snapshot.guild, now, true);
+    }
 
-    const settings = await this.getSettings(snapshot.guild.id, now);
     const existingSessions = (await this.repo.getAllActiveVoiceSessions()).filter(
       (s) => s.guildId === snapshot.guild.id,
     );
     const dbByUser = new Map(existingSessions.map((s) => [s.userId, s]));
 
-    const liveMembers = !settings.trackVoice
-      ? []
-      : snapshot.activeMembers.filter(
-          (m) =>
-            !m.user.bot &&
-            !this.hasIgnoredRole(settings, m.roleIds) &&
-            this.resolveTrackedChannel(snapshot.guild, m.channel, settings) !== null,
-        );
+    const liveMembers =
+      blocked || !settings.trackVoice
+        ? []
+        : snapshot.activeMembers.filter(
+            (m) =>
+              !m.user.bot &&
+              !this.hasIgnoredRole(settings, m.roleIds) &&
+              this.resolveTrackedChannel(snapshot.guild, m.channel, settings) !== null,
+          );
     const liveByUser = new Map(liveMembers.map((m) => [m.user.id, m]));
 
     let closed = 0;
@@ -403,11 +427,13 @@ export class ActivityTracker {
   }
 
   async handleMemberJoin(guild: TrackableGuildInfo, now: number = Date.now()): Promise<void> {
+    if (await this.isGuildBlocked(guild.id, now)) return;
     await this.syncGuildMetadata(guild, now, true);
     await this.repo.recordMemberEvent({ guildId: guild.id, type: 'join', timestamp: now });
   }
 
   async handleMemberLeave(guild: TrackableGuildInfo, now: number = Date.now()): Promise<void> {
+    if (await this.isGuildBlocked(guild.id, now)) return;
     await this.syncGuildMetadata(guild, now, true);
     await this.repo.recordMemberEvent({ guildId: guild.id, type: 'leave', timestamp: now });
   }

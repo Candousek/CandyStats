@@ -89,6 +89,7 @@ export function createBotClient(options: CreateBotClientOptions): CandyClient<Bo
           commands: path.join(srcDir, 'commands'),
           components: path.join(srcDir, 'components'),
           listeners: path.join(srcDir, 'listeners'),
+          inhibitors: path.join(srcDir, 'inhibitors'),
           tasks: path.join(srcDir, 'tasks'),
         }
       : undefined,
