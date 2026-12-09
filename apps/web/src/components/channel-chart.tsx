@@ -136,6 +136,7 @@ export function ChannelChart({
                   <th>{dict.dashboard.channelsTable.colShare}</th>
                   <th className="num-cell">{dict.dashboard.channelsTable.colMessages}</th>
                   <th className="num-cell">{dict.dashboard.channelsTable.colVoice}</th>
+                  <th className="num-cell">{dict.dashboard.channelsTable.colReactions}</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,6 +168,7 @@ export function ChannelChart({
                     </td>
                     <td className="num-cell mono">{ch.messageCount.toLocaleString('en-US')}</td>
                     <td className="num-cell mono">{formatMinutes(ch.voiceMinutes)}</td>
+                    <td className="num-cell mono">{ch.reactionCount.toLocaleString('en-US')}</td>
                   </tr>
                 ))}
               </tbody>

@@ -47,6 +47,7 @@ export interface WebDictionary {
     kpi: {
       messages: string;
       voiceTime: string;
+      reactions: string;
       activeUsers: string;
       activeChannels: string;
       wordsAvg: string;
@@ -62,6 +63,7 @@ export interface WebDictionary {
       activityTitle: string;
       messagesLabel: string;
       voiceLabel: string;
+      reactionsLabel: string;
       bothLabel: string;
       channelsTitle: string;
       allChannels: string;
@@ -79,10 +81,12 @@ export interface WebDictionary {
       searchPlaceholder: string;
       sortMessages: string;
       sortVoice: string;
+      sortReactions: string;
       colRank: string;
       colUser: string;
       colMessages: string;
       colVoice: string;
+      colReactions: string;
       colActiveDays: string;
       colStreak: string;
       empty: string;
@@ -92,6 +96,7 @@ export interface WebDictionary {
       colShare: string;
       colMessages: string;
       colVoice: string;
+      colReactions: string;
       empty: string;
     };
     personal: {
@@ -173,6 +178,7 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       kpi: {
         messages: 'Messages',
         voiceTime: 'Voice time',
+        reactions: 'Reactions',
         activeUsers: 'Active users',
         activeChannels: 'Active channels',
         wordsAvg: 'avg words/msg',
@@ -188,7 +194,8 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         activityTitle: 'Activity Timeline',
         messagesLabel: 'Messages',
         voiceLabel: 'Voice (min)',
-        bothLabel: 'Both',
+        reactionsLabel: 'Reactions',
+        bothLabel: 'All',
         channelsTitle: 'Channel Breakdown',
         allChannels: 'All',
         textChannels: 'Text',
@@ -205,10 +212,12 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         searchPlaceholder: 'Filter by username...',
         sortMessages: 'By messages',
         sortVoice: 'By voice',
+        sortReactions: 'By reactions',
         colRank: '#',
         colUser: 'Member',
         colMessages: 'Messages',
         colVoice: 'Voice',
+        colReactions: 'Reactions',
         colActiveDays: 'Days',
         colStreak: 'Streak',
         empty: 'No matching members found.',
@@ -218,6 +227,7 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         colShare: 'Share',
         colMessages: 'Messages',
         colVoice: 'Voice',
+        colReactions: 'Reactions',
         empty: 'No channel activity recorded.',
       },
       personal: {
@@ -297,6 +307,7 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       kpi: {
         messages: 'Zprávy',
         voiceTime: 'Čas ve voice',
+        reactions: 'Reakce',
         activeUsers: 'Aktivní uživatelé',
         activeChannels: 'Aktivní kanály',
         wordsAvg: 'průměr slov/zpráva',
@@ -312,7 +323,8 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         activityTitle: 'Časová osa aktivity',
         messagesLabel: 'Zprávy',
         voiceLabel: 'Voice (min)',
-        bothLabel: 'Obojí',
+        reactionsLabel: 'Reakce',
+        bothLabel: 'Vše',
         channelsTitle: 'Aktivita po kanálech',
         allChannels: 'Vše',
         textChannels: 'Text',
@@ -329,10 +341,12 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         searchPlaceholder: 'Filtrovat uživatele...',
         sortMessages: 'Podle zpráv',
         sortVoice: 'Podle voice',
+        sortReactions: 'Podle reakcí',
         colRank: '#',
         colUser: 'Člen',
         colMessages: 'Zprávy',
         colVoice: 'Voice',
+        colReactions: 'Reakce',
         colActiveDays: 'Dny',
         colStreak: 'Série',
         empty: 'Žádní odpovídající členové.',
@@ -342,6 +356,7 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         colShare: 'Podíl',
         colMessages: 'Zprávy',
         colVoice: 'Voice',
+        colReactions: 'Reakce',
         empty: 'Žádná aktivita v kanálech.',
       },
       personal: {

@@ -171,25 +171,37 @@ describe('StatsRepository', () => {
     await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 't1', wordCount: 6, timestamp: ts });
     await repo.recordMessage({ guildId: 'g1', userId: 'u2', channelId: 't1', wordCount: 4, timestamp: ts });
     await repo.recordMessage({ guildId: 'g1', userId: 'u2', channelId: 't2', wordCount: 5, timestamp: ts });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u2', channelId: 't1', timestamp: ts });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u2', channelId: 't1', timestamp: ts });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u1', channelId: 't1', timestamp: ts });
 
     const chDetails = await repo.getChannelDetails('g1', 't1', '7d', now);
     expect(chDetails?.totalMessages).toBe(3);
     expect(chDetails?.totalWords).toBe(20);
+    expect(chDetails?.totalReactions).toBe(3);
     expect(chDetails?.activeUsers).toBe(2);
     expect(chDetails?.shareOfGuildMessages).toBe(75);
+
+    const chBreakdown = await repo.getGuildChannelBreakdown('g1', { range: '7d', type: 'text', now });
+    expect(chBreakdown.find((c) => c.channelId === 't1')?.reactionCount).toBe(3);
+
+    const reactBoard = await repo.getGuildLeaderboard('g1', { sortBy: 'reactions', range: '7d', now });
+    expect(reactBoard.entries[0]?.userId).toBe('u2');
+    expect(reactBoard.entries[0]?.reactionCount).toBe(2);
 
     const chSeries = await repo.getChannelActivitySeries('g1', 't1', '7d', now);
     expect(chSeries).toHaveLength(7);
     expect(chSeries[6]?.messages).toBe(3);
+    expect(chSeries[6]?.reactions).toBe(3);
 
     const chHeatmap = await repo.getChannelHourlyHeatmap('g1', 't1', 30, now);
     expect(chHeatmap).toHaveLength(168);
     expect(chHeatmap.find((c) => c.dayOfWeek === 3 && c.hour === 14)?.messages).toBe(3);
 
-    const contributors = await repo.getChannelTopUsers('g1', 't1', { sortBy: 'messages', range: '7d', now });
+    const contributors = await repo.getChannelTopUsers('g1', 't1', { sortBy: 'reactions', range: '7d', now });
     expect(contributors.totalCount).toBe(2);
-    expect(contributors.entries[0]?.userId).toBe('u1');
-    expect(contributors.entries[0]?.messageCount).toBe(2);
+    expect(contributors.entries[0]?.userId).toBe('u2');
+    expect(contributors.entries[0]?.reactionCount).toBe(2);
 
     const userCh = await repo.getUserChannelStats('g1', 'u1', 't1', '7d', now);
     expect(userCh?.messageCount).toBe(2);

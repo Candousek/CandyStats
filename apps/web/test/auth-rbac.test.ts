@@ -15,6 +15,7 @@ import {
   loadChannelDetailPayload,
   loadDashboardPayload,
   loadUserDetailPayload,
+  parseSortByParam,
 } from '@/lib/rbac';
 import {
   type UserSession,
@@ -211,5 +212,8 @@ describe('Web Auth & RBAC', () => {
     );
     expect(getInitials('Candy Dev Community')).toBe('CD');
     expect(getInitials('Vojta')).toBe('VO');
+    expect(parseSortByParam('reactions')).toBe('reactions');
+    expect(parseSortByParam('voice')).toBe('voice');
+    expect(parseSortByParam('invalid')).toBe('messages');
   });
 });

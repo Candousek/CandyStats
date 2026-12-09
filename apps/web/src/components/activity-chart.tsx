@@ -13,7 +13,7 @@ import {
 import type { ActivityPoint } from '@candystats/shared';
 import type { WebDictionary } from '@/lib/i18n';
 
-type SeriesMode = 'both' | 'messages' | 'voice';
+type SeriesMode = 'all' | 'messages' | 'voice' | 'reactions';
 
 export function ActivityChart({
   title,
@@ -24,7 +24,7 @@ export function ActivityChart({
   data: ActivityPoint[];
   dict: WebDictionary;
 }) {
-  const [mode, setMode] = useState<SeriesMode>('both');
+  const [mode, setMode] = useState<SeriesMode>('all');
 
   return (
     <section className="card card-padded">
@@ -34,8 +34,8 @@ export function ActivityChart({
           <button
             type="button"
             className="segmented-item"
-            data-active={mode === 'both'}
-            onClick={() => setMode('both')}
+            data-active={mode === 'all'}
+            onClick={() => setMode('all')}
           >
             {dict.dashboard.charts.bothLabel}
           </button>
@@ -54,6 +54,14 @@ export function ActivityChart({
             onClick={() => setMode('voice')}
           >
             {dict.dashboard.charts.voiceLabel}
+          </button>
+          <button
+            type="button"
+            className="segmented-item"
+            data-active={mode === 'reactions'}
+            onClick={() => setMode('reactions')}
+          >
+            {dict.dashboard.charts.reactionsLabel}
           </button>
         </div>
       </div>
@@ -74,6 +82,10 @@ export function ActivityChart({
                 <linearGradient id="voiceFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--accent-voice)" stopOpacity={0.2} />
                   <stop offset="95%" stopColor="var(--accent-voice)" stopOpacity={0.01} />
+                </linearGradient>
+                <linearGradient id="reactFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--accent-warn)" stopOpacity={0.22} />
+                  <stop offset="95%" stopColor="var(--accent-warn)" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -98,7 +110,7 @@ export function ActivityChart({
                   fontFamily: 'var(--font-mono)',
                 }}
               />
-              {(mode === 'both' || mode === 'messages') && (
+              {(mode === 'all' || mode === 'messages') && (
                 <Area
                   type="monotone"
                   dataKey="messages"
@@ -108,7 +120,7 @@ export function ActivityChart({
                   fill="url(#msgFill)"
                 />
               )}
-              {(mode === 'both' || mode === 'voice') && (
+              {(mode === 'all' || mode === 'voice') && (
                 <Area
                   type="monotone"
                   dataKey="voiceMinutes"
@@ -116,6 +128,16 @@ export function ActivityChart({
                   stroke="var(--accent-voice)"
                   strokeWidth={2}
                   fill="url(#voiceFill)"
+                />
+              )}
+              {(mode === 'all' || mode === 'reactions') && (
+                <Area
+                  type="monotone"
+                  dataKey="reactions"
+                  name={dict.dashboard.charts.reactionsLabel}
+                  stroke="var(--accent-warn)"
+                  strokeWidth={2}
+                  fill="url(#reactFill)"
                 />
               )}
             </AreaChart>

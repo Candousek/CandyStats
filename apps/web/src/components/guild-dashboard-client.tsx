@@ -3,7 +3,12 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { formatMinutes, type Locale, type TimeRange } from '@candystats/shared';
+import {
+  formatMinutes,
+  type LeaderboardSortBy,
+  type Locale,
+  type TimeRange,
+} from '@candystats/shared';
 import type { WebDictionary } from '@/lib/i18n';
 import type { DashboardPayload } from '@/lib/rbac';
 import { ActivityChart } from './activity-chart';
@@ -33,7 +38,7 @@ export function GuildDashboardClient({
 
   const refreshStats = async (params: {
     range?: TimeRange;
-    sortBy?: 'messages' | 'voice';
+    sortBy?: LeaderboardSortBy;
     channelType?: 'all' | 'text' | 'voice';
   }) => {
     const nextRange = params.range ?? payload.range;
@@ -152,7 +157,7 @@ export function GuildDashboardClient({
 
       {activeTab === 'server' && server ? (
         <div className="stack-lg">
-          <section className="kpi-grid">
+          <section className="kpi-grid-5">
             <KpiCard
               label={dict.dashboard.kpi.messages}
               value={server.overview.totalMessages.toLocaleString('en-US')}
@@ -164,14 +169,18 @@ export function GuildDashboardClient({
               sub={`${formatMinutes(server.overview.avgVoiceMinutesPerDay)} ${dict.dashboard.kpi.dailyAvg}`}
             />
             <KpiCard
+              label={dict.dashboard.kpi.reactions}
+              value={server.overview.totalReactions.toLocaleString('en-US')}
+              sub={`${server.overview.totalAttachments.toLocaleString('en-US')} ${dict.dashboard.detail.attachmentsShared.toLowerCase()}`}
+            />
+            <KpiCard
               label={dict.dashboard.kpi.activeUsers}
               value={server.overview.activeUsers.toLocaleString('en-US')}
-              sub={`${server.overview.totalReactions.toLocaleString('en-US')} / ${server.overview.totalAttachments.toLocaleString('en-US')} ${dict.dashboard.kpi.reactionsFiles}`}
+              sub={`${server.overview.totalWords.toLocaleString('en-US')} words`}
             />
             <KpiCard
               label={dict.dashboard.kpi.activeChannels}
               value={server.overview.activeChannels.toLocaleString('en-US')}
-              sub={`${server.overview.totalWords.toLocaleString('en-US')} words`}
             />
           </section>
 
@@ -226,7 +235,7 @@ export function GuildDashboardClient({
         </div>
       ) : (
         <div className="stack-lg">
-          <section className="kpi-grid">
+          <section className="kpi-grid-5">
             <KpiCard
               label={dict.dashboard.kpi.messages}
               value={personal.messageCount.toLocaleString('en-US')}
@@ -236,6 +245,11 @@ export function GuildDashboardClient({
               label={dict.dashboard.kpi.voiceTime}
               value={formatMinutes(personal.voiceMinutes)}
               sub={`${personal.voiceSessionCount} ${dict.dashboard.kpi.sessions}`}
+            />
+            <KpiCard
+              label={dict.dashboard.kpi.reactions}
+              value={personal.reactionGivenCount.toLocaleString('en-US')}
+              sub={`${personal.attachmentCount.toLocaleString('en-US')} ${dict.dashboard.detail.attachmentsShared.toLowerCase()}`}
             />
             <KpiCard
               label={dict.dashboard.kpi.rank}

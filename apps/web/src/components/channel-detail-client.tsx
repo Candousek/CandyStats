@@ -3,7 +3,12 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { formatMinutes, type Locale, type TimeRange } from '@candystats/shared';
+import {
+  formatMinutes,
+  type LeaderboardSortBy,
+  type Locale,
+  type TimeRange,
+} from '@candystats/shared';
 import type { WebDictionary } from '@/lib/i18n';
 import type { ChannelDetailPayload } from '@/lib/rbac';
 import { ActivityChart } from './activity-chart';
@@ -31,7 +36,7 @@ export function ChannelDetailClient({
 
   const refreshChannel = async (params: {
     range?: TimeRange;
-    sortBy?: 'messages' | 'voice';
+    sortBy?: LeaderboardSortBy;
   }) => {
     const nextRange = params.range ?? payload.range;
     const nextSort = params.sortBy ?? payload.sortBy;
@@ -167,13 +172,9 @@ export function ChannelDetailClient({
               sub={`${server.details.totalReactions.toLocaleString('en-US')} / ${server.details.totalAttachments.toLocaleString('en-US')} ${dict.dashboard.kpi.reactionsFiles}`}
             />
             <KpiCard
-              label={dict.dashboard.kpi.wordsAvg}
-              value={
-                server.details.totalMessages > 0
-                  ? (server.details.totalWords / server.details.totalMessages).toFixed(1)
-                  : '0.0'
-              }
-              sub={`${server.details.totalWords.toLocaleString('en-US')} words`}
+              label={dict.dashboard.kpi.reactions}
+              value={server.details.totalReactions.toLocaleString('en-US')}
+              sub={`${server.details.totalAttachments.toLocaleString('en-US')} ${dict.dashboard.detail.attachmentsShared.toLowerCase()} · ${server.details.totalMessages > 0 ? (server.details.totalWords / server.details.totalMessages).toFixed(1) : '0.0'} ${dict.dashboard.kpi.wordsAvg}`}
             />
           </section>
 

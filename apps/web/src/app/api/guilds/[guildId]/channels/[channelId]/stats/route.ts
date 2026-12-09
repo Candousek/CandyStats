@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createLogger } from '@candystats/shared';
 import { getStatsRepository } from '@/lib/db';
-import { AccessError, loadChannelDetailPayload, parseRangeParam } from '@/lib/rbac';
+import {
+  AccessError,
+  loadChannelDetailPayload,
+  parseRangeParam,
+  parseSortByParam,
+} from '@/lib/rbac';
 import { getServerSession } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -19,7 +24,7 @@ export async function GET(
   const { guildId, channelId } = await context.params;
   const search = req.nextUrl.searchParams;
   const range = parseRangeParam(search.get('range'), '30d');
-  const sortBy = search.get('sortBy') === 'voice' ? 'voice' : 'messages';
+  const sortBy = parseSortByParam(search.get('sortBy'), 'messages');
 
   try {
     const payload = await loadChannelDetailPayload({

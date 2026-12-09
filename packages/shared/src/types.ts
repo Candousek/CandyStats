@@ -77,9 +77,11 @@ export interface LeaderboardEntry {
   longestStreak: number;
 }
 
+export type LeaderboardSortBy = 'messages' | 'voice' | 'reactions';
+
 export interface LeaderboardResult {
   guildId: string;
-  sortBy: 'messages' | 'voice';
+  sortBy: LeaderboardSortBy;
   range: import('./time.js').TimeRange;
   totalCount: number;
   entries: LeaderboardEntry[];
@@ -93,6 +95,7 @@ export interface ChannelStatsEntry {
   messageCount: number;
   wordCount: number;
   attachmentCount: number;
+  reactionCount: number;
   voiceMinutes: number;
   sharePercent: number;
 }

@@ -10,6 +10,7 @@ import {
   type HeatmapCell,
   type LeaderboardEntry,
   type LeaderboardResult,
+  type LeaderboardSortBy,
   type Locale,
   type MemberGrowthPoint,
   type TimeRange,
@@ -116,7 +117,7 @@ export interface ActiveVoiceSessionRecord {
 }
 
 export interface LeaderboardQueryOptions {
-  sortBy?: 'messages' | 'voice';
+  sortBy?: LeaderboardSortBy;
   range?: TimeRange;
   limit?: number;
   offset?: number;
@@ -1384,13 +1385,17 @@ export class StatsRepository {
         .where(
           and(
             eq(guildMembers.guildId, guildId),
-            sql`(${guildMembers.messageCount} > 0 OR ${guildMembers.voiceMinutes} > 0)`,
+            sql`(${guildMembers.messageCount} > 0 OR ${guildMembers.voiceMinutes} > 0 OR ${guildMembers.reactionGivenCount} > 0)`,
           ),
         )
         .get();
 
       const orderCol =
-        sortBy === 'voice' ? guildMembers.voiceMinutes : guildMembers.messageCount;
+        sortBy === 'voice'
+          ? guildMembers.voiceMinutes
+          : sortBy === 'reactions'
+            ? guildMembers.reactionGivenCount
+            : guildMembers.messageCount;
 
       const rows = this.client.db
         .select({
@@ -1412,7 +1417,7 @@ export class StatsRepository {
         .where(
           and(
             eq(guildMembers.guildId, guildId),
-            sql`(${guildMembers.messageCount} > 0 OR ${guildMembers.voiceMinutes} > 0)`,
+            sql`(${guildMembers.messageCount} > 0 OR ${guildMembers.voiceMinutes} > 0 OR ${guildMembers.reactionGivenCount} > 0)`,
           ),
         )
         .orderBy(desc(orderCol), asc(guildMembers.userId))
@@ -1461,7 +1466,13 @@ export class StatsRepository {
 
     const sumMessages = sql<number>`SUM(${dailyActivity.messageCount})`;
     const sumVoice = sql<number>`SUM(${dailyActivity.voiceMinutes})`;
-    const orderExpr = sortBy === 'voice' ? desc(sumVoice) : desc(sumMessages);
+    const sumReactions = sql<number>`SUM(${dailyActivity.reactionCount})`;
+    const orderExpr =
+      sortBy === 'voice'
+        ? desc(sumVoice)
+        : sortBy === 'reactions'
+          ? desc(sumReactions)
+          : desc(sumMessages);
 
     const rows = this.client.db
       .select({
@@ -1472,7 +1483,7 @@ export class StatsRepository {
         messageCount: sumMessages,
         wordCount: sql<number>`SUM(${dailyActivity.wordCount})`,
         attachmentCount: sql<number>`SUM(${dailyActivity.attachmentCount})`,
-        reactionCount: sql<number>`SUM(${dailyActivity.reactionCount})`,
+        reactionCount: sumReactions,
         voiceMinutes: sumVoice,
         activeDays: sql<number>`COUNT(DISTINCT ${dailyActivity.dayBucket})`,
         currentStreak: sql<number>`COALESCE(${guildMembers.currentStreak}, 0)`,
@@ -1536,6 +1547,22 @@ export class StatsRepository {
     const startDay = getRangeStartDay(range, now);
     const endDay = toDayBucket(now);
 
+    const allTimeReactionsMap = new Map<string, number>();
+    if (startDay === null) {
+      const rxRows = this.client.db
+        .select({
+          channelId: dailyActivity.channelId,
+          reactions: sql<number>`COALESCE(SUM(${dailyActivity.reactionCount}), 0)`,
+        })
+        .from(dailyActivity)
+        .where(eq(dailyActivity.guildId, guildId))
+        .groupBy(dailyActivity.channelId)
+        .all();
+      for (const r of rxRows) {
+        allTimeReactionsMap.set(r.channelId, Number(r.reactions));
+      }
+    }
+
     const rawRows =
       startDay === null
         ? this.client.db
@@ -1547,12 +1574,17 @@ export class StatsRepository {
               messageCount: channelTotals.messageCount,
               wordCount: channelTotals.wordCount,
               attachmentCount: channelTotals.attachmentCount,
+              reactionCount: sql<number>`0`,
               voiceMinutes: channelTotals.voiceMinutes,
             })
             .from(channelTotals)
             .innerJoin(channels, eq(channels.id, channelTotals.channelId))
             .where(eq(channelTotals.guildId, guildId))
             .all()
+            .map((r) => ({
+              ...r,
+              reactionCount: allTimeReactionsMap.get(r.channelId) ?? 0,
+            }))
         : this.client.db
             .select({
               channelId: dailyActivity.channelId,
@@ -1562,6 +1594,7 @@ export class StatsRepository {
               messageCount: sql<number>`SUM(${dailyActivity.messageCount})`,
               wordCount: sql<number>`SUM(${dailyActivity.wordCount})`,
               attachmentCount: sql<number>`SUM(${dailyActivity.attachmentCount})`,
+              reactionCount: sql<number>`SUM(${dailyActivity.reactionCount})`,
               voiceMinutes: sql<number>`SUM(${dailyActivity.voiceMinutes})`,
             })
             .from(dailyActivity)
@@ -1606,6 +1639,7 @@ export class StatsRepository {
         messageCount: Number(row.messageCount),
         wordCount: Number(row.wordCount),
         attachmentCount: Number(row.attachmentCount),
+        reactionCount: Number(row.reactionCount),
         voiceMinutes: Number(row.voiceMinutes),
         sharePercent,
       };
@@ -1914,6 +1948,7 @@ export class StatsRepository {
         messageCount: sql<number>`SUM(${dailyActivity.messageCount})`,
         wordCount: sql<number>`SUM(${dailyActivity.wordCount})`,
         attachmentCount: sql<number>`SUM(${dailyActivity.attachmentCount})`,
+        reactionCount: sql<number>`SUM(${dailyActivity.reactionCount})`,
         voiceMinutes: sql<number>`SUM(${dailyActivity.voiceMinutes})`,
       })
       .from(dailyActivity)
@@ -1947,6 +1982,7 @@ export class StatsRepository {
       messageCount: Number(r.messageCount),
       wordCount: Number(r.wordCount),
       attachmentCount: Number(r.attachmentCount),
+      reactionCount: Number(r.reactionCount),
       voiceMinutes: Number(r.voiceMinutes),
       sharePercent:
         totalMsgs > 0 ? Number(((Number(r.messageCount) / totalMsgs) * 100).toFixed(1)) : 0,
@@ -2321,7 +2357,13 @@ export class StatsRepository {
 
     const sumMessages = sql<number>`SUM(${dailyActivity.messageCount})`;
     const sumVoice = sql<number>`SUM(${dailyActivity.voiceMinutes})`;
-    const orderExpr = sortBy === 'voice' ? desc(sumVoice) : desc(sumMessages);
+    const sumReactions = sql<number>`SUM(${dailyActivity.reactionCount})`;
+    const orderExpr =
+      sortBy === 'voice'
+        ? desc(sumVoice)
+        : sortBy === 'reactions'
+          ? desc(sumReactions)
+          : desc(sumMessages);
 
     const rows = this.client.db
       .select({
@@ -2332,7 +2374,7 @@ export class StatsRepository {
         messageCount: sumMessages,
         wordCount: sql<number>`SUM(${dailyActivity.wordCount})`,
         attachmentCount: sql<number>`SUM(${dailyActivity.attachmentCount})`,
-        reactionCount: sql<number>`SUM(${dailyActivity.reactionCount})`,
+        reactionCount: sumReactions,
         voiceMinutes: sumVoice,
         activeDays: sql<number>`COUNT(DISTINCT ${dailyActivity.dayBucket})`,
         currentStreak: sql<number>`COALESCE(${guildMembers.currentStreak}, 0)`,

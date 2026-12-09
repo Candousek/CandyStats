@@ -9,6 +9,7 @@ import type {
   GuildRecord,
   HeatmapCell,
   LeaderboardResult,
+  LeaderboardSortBy,
   MemberGrowthPoint,
   TimeRange,
   UserChannelStats,
@@ -30,7 +31,7 @@ export interface DashboardPayload {
   role: 'admin' | 'member';
   guild: GuildRecord;
   range: TimeRange;
-  sortBy: 'messages' | 'voice';
+  sortBy: LeaderboardSortBy;
   channelType: 'all' | 'text' | 'voice';
   personal: {
     stats: UserGuildStats | null;
@@ -57,12 +58,22 @@ export function parseRangeParam(raw: string | null | undefined, fallback: TimeRa
   return fallback;
 }
 
+export function parseSortByParam(
+  raw: string | null | undefined,
+  fallback: LeaderboardSortBy = 'messages',
+): LeaderboardSortBy {
+  if (raw === 'messages' || raw === 'voice' || raw === 'reactions') {
+    return raw;
+  }
+  return fallback;
+}
+
 export async function loadDashboardPayload(options: {
   repo: StatsRepository;
   session: UserSession;
   guildId: string;
   range?: TimeRange;
-  sortBy?: 'messages' | 'voice';
+  sortBy?: LeaderboardSortBy;
   channelType?: 'all' | 'text' | 'voice';
   now?: Date;
 }): Promise<DashboardPayload> {
@@ -208,7 +219,7 @@ export interface ChannelDetailPayload {
   guild: GuildRecord;
   channel: ChannelRecord;
   range: TimeRange;
-  sortBy: 'messages' | 'voice';
+  sortBy: LeaderboardSortBy;
   personal: {
     stats: UserChannelStats | null;
     series: ActivityPoint[];
@@ -227,7 +238,7 @@ export async function loadChannelDetailPayload(options: {
   guildId: string;
   channelId: string;
   range?: TimeRange;
-  sortBy?: 'messages' | 'voice';
+  sortBy?: LeaderboardSortBy;
   now?: Date;
 }): Promise<ChannelDetailPayload> {
   const {

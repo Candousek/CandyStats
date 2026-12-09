@@ -2,7 +2,12 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { formatMinutes, type LeaderboardEntry, type TimeRange } from '@candystats/shared';
+import {
+  formatMinutes,
+  type LeaderboardEntry,
+  type LeaderboardSortBy,
+  type TimeRange,
+} from '@candystats/shared';
 import type { WebDictionary } from '@/lib/i18n';
 import { UserAvatar } from './guild-icon';
 
@@ -20,8 +25,8 @@ export function LeaderboardTable({
   range: TimeRange;
   title?: string;
   entries: LeaderboardEntry[];
-  sortBy: 'messages' | 'voice';
-  onSortChange: (next: 'messages' | 'voice') => void;
+  sortBy: LeaderboardSortBy;
+  onSortChange: (next: LeaderboardSortBy) => void;
   dict: WebDictionary;
   clickableUsers?: boolean;
 }) {
@@ -68,6 +73,14 @@ export function LeaderboardTable({
             >
               {dict.dashboard.leaderboard.sortVoice}
             </button>
+            <button
+              type="button"
+              className="segmented-item"
+              data-active={sortBy === 'reactions'}
+              onClick={() => onSortChange('reactions')}
+            >
+              {dict.dashboard.leaderboard.sortReactions}
+            </button>
           </div>
         </div>
       </div>
@@ -90,6 +103,7 @@ export function LeaderboardTable({
                 <th>{dict.dashboard.leaderboard.colUser}</th>
                 <th className="num-cell">{dict.dashboard.leaderboard.colMessages}</th>
                 <th className="num-cell">{dict.dashboard.leaderboard.colVoice}</th>
+                <th className="num-cell">{dict.dashboard.leaderboard.colReactions}</th>
                 <th className="num-cell">{dict.dashboard.leaderboard.colActiveDays}</th>
                 <th className="num-cell">{dict.dashboard.leaderboard.colStreak}</th>
               </tr>
@@ -131,6 +145,7 @@ export function LeaderboardTable({
                     </th>
                     <td className="num-cell mono">{entry.messageCount.toLocaleString('en-US')}</td>
                     <td className="num-cell mono">{formatMinutes(entry.voiceMinutes)}</td>
+                    <td className="num-cell mono">{entry.reactionCount.toLocaleString('en-US')}</td>
                     <td className="num-cell mono">{entry.activeDays}</td>
                     <td className="num-cell mono">
                       {entry.currentStreak}d / {entry.longestStreak}d
