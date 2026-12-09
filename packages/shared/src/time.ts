@@ -1,4 +1,9 @@
-export type TimeRange = '7d' | '30d' | '90d' | '1y' | 'all';
+export type PresetTimeRange = '7d' | '30d' | '90d' | '1y' | 'all';
+export type CustomTimeRange = `custom:${string}:${string}`;
+export type TimeRange = PresetTimeRange | CustomTimeRange;
+
+export const PRESET_TIME_RANGES: readonly PresetTimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
+export const MAX_CUSTOM_RANGE_DAYS = 730;
 
 const MS_PER_DAY = 86_400_000;
 const MS_PER_HOUR = 3_600_000;
@@ -61,11 +66,61 @@ export interface DateWindow {
   days: number;
 }
 
+export function isValidUtcDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  try {
+    return toDayBucket(parseDayToUtcDate(day)) === day;
+  } catch {
+    return false;
+  }
+}
+
+export function isPresetTimeRange(raw: string): raw is PresetTimeRange {
+  return (PRESET_TIME_RANGES as readonly string[]).includes(raw);
+}
+
+export function parseCustomTimeRange(raw: string): DateWindow | null {
+  const match = /^custom:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(raw);
+  if (!match) return null;
+  const [, startDay, endDay] = match;
+  if (!startDay || !endDay || !isValidUtcDay(startDay) || !isValidUtcDay(endDay)) {
+    return null;
+  }
+  const days = diffDaysUtc(startDay, endDay) + 1;
+  if (days < 1 || days > MAX_CUSTOM_RANGE_DAYS) {
+    return null;
+  }
+  return { startDay, endDay, days };
+}
+
+export function isCustomTimeRange(raw: string): raw is CustomTimeRange {
+  return parseCustomTimeRange(raw) !== null;
+}
+
+export function makeCustomTimeRange(startDay: string, endDay: string): CustomTimeRange {
+  const candidate = `custom:${startDay}:${endDay}`;
+  if (!isCustomTimeRange(candidate)) {
+    throw new Error(`Invalid custom time range: "${candidate}"`);
+  }
+  return candidate;
+}
+
+export function formatTimeRangeFilename(range: TimeRange): string {
+  const custom = parseCustomTimeRange(range);
+  if (custom) {
+    return `${custom.startDay}_to_${custom.endDay}`;
+  }
+  return range;
+}
+
 /**
  * Returns the inclusive UTC start day (`YYYY-MM-DD`) for a time range,
  * or `null` for `'all'`.
  */
 export function getRangeStartDay(range: TimeRange, now: Date = new Date()): string | null {
+  const custom = parseCustomTimeRange(range);
+  if (custom) return custom.startDay;
+
   switch (range) {
     case '7d':
       return toDayBucket(addDaysUtc(now, -6));
@@ -76,11 +131,15 @@ export function getRangeStartDay(range: TimeRange, now: Date = new Date()): stri
     case '1y':
       return toDayBucket(addDaysUtc(now, -364));
     case 'all':
+    default:
       return null;
   }
 }
 
 export function getRangeWindow(range: TimeRange, now: Date = new Date()): DateWindow | null {
+  const custom = parseCustomTimeRange(range);
+  if (custom) return custom;
+
   const startDay = getRangeStartDay(range, now);
   if (!startDay) return null;
   const endDay = toDayBucket(now);

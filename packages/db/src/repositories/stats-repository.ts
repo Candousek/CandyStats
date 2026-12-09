@@ -35,7 +35,6 @@ import {
   enumerateDays,
   enumerateMonths,
   getPreviousRangeWindow,
-  getRangeStartDay,
   getRangeWindow,
   parseDayToUtcDate,
   toDayBucket,
@@ -1152,8 +1151,9 @@ export class StatsRepository {
     range: TimeRange = '30d',
     now: Date = new Date(),
   ): Promise<GuildOverviewStats> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     if (startDay !== null) {
       const agg = this.client.db
@@ -1284,8 +1284,9 @@ export class StatsRepository {
     range: TimeRange = '30d',
     now: Date = new Date(),
   ): Promise<ActivityPoint[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     if (startDay !== null) {
       const rows = this.client.db
@@ -1469,8 +1470,9 @@ export class StatsRepository {
     const limit = Math.max(1, Math.min(100, options.limit ?? 10));
     const offset = Math.max(0, options.offset ?? 0);
     const now = options.now ?? new Date();
-    const startDay = getRangeStartDay(range, now);
-    const endDay = toDayBucket(now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     if (startDay === null) {
       const totalRow = this.client.db
@@ -1638,8 +1640,9 @@ export class StatsRepository {
     const typeFilter = options.type ?? 'all';
     const limit = Math.max(1, Math.min(100, options.limit ?? 20));
     const now = options.now ?? new Date();
-    const startDay = getRangeStartDay(range, now);
-    const endDay = toDayBucket(now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const allTimeReactionsMap = new Map<string, number>();
     if (startDay === null) {
@@ -1755,8 +1758,9 @@ export class StatsRepository {
       .where(and(eq(guildMembers.guildId, guildId), eq(guildMembers.userId, userId)))
       .get();
 
-    const startDay = getRangeStartDay(range, now);
-    const endDay = toDayBucket(now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     let messageCount = 0;
     let wordCount = 0;
@@ -1896,8 +1900,9 @@ export class StatsRepository {
     range: TimeRange = '30d',
     now: Date = new Date(),
   ): Promise<ActivityPoint[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     if (startDay !== null) {
       const rows = this.client.db
@@ -2030,8 +2035,9 @@ export class StatsRepository {
     limit: number = 10,
     now: Date = new Date(),
   ): Promise<ChannelStatsEntry[]> {
-    const startDay = getRangeStartDay(range, now);
-    const endDay = toDayBucket(now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const rows = this.client.db
       .select({
@@ -2088,8 +2094,9 @@ export class StatsRepository {
     range: TimeRange = '30d',
     now: Date = new Date(),
   ): Promise<MemberGrowthPoint[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const rows = this.client.db
       .select()
@@ -2161,8 +2168,9 @@ export class StatsRepository {
     const channel = await this.getChannelById(guildId, channelId);
     if (!channel) return null;
 
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
     const guildOverview = await this.getGuildOverview(guildId, range, now);
 
     if (startDay !== null) {
@@ -2267,8 +2275,9 @@ export class StatsRepository {
     range: TimeRange = '30d',
     now: Date = new Date(),
   ): Promise<ActivityPoint[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     if (startDay !== null) {
       const rows = this.client.db
@@ -2428,8 +2437,9 @@ export class StatsRepository {
     const limit = Math.max(1, Math.min(100, options.limit ?? 25));
     const offset = Math.max(0, options.offset ?? 0);
     const now = options.now ?? new Date();
-    const startDay = getRangeStartDay(range, now);
-    const endDay = toDayBucket(now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const whereCondition =
       startDay === null
@@ -2523,8 +2533,9 @@ export class StatsRepository {
     const channel = await this.getChannelById(guildId, channelId);
     if (!channel) return null;
 
-    const startDay = getRangeStartDay(range, now);
-    const endDay = toDayBucket(now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const whereCondition =
       startDay === null
@@ -2575,8 +2586,9 @@ export class StatsRepository {
     range: TimeRange = '30d',
     now: Date = new Date(),
   ): Promise<ActivityPoint[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     if (startDay !== null) {
       const rows = this.client.db
@@ -3000,8 +3012,9 @@ export class StatsRepository {
     range: TimeRange = '30d',
     now: Date = new Date(),
   ): Promise<GuildInviteSummary> {
-    const startDay = getRangeStartDay(range, now);
-    const endDay = toDayBucket(now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
     const nowMs = now.getTime();
 
     const inviteRows = this.client.db
@@ -3439,8 +3452,9 @@ export class StatsRepository {
     limit = 10,
     now: Date = new Date(),
   ): Promise<TopEmojiEntry[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const dailyConds = [eq(dailyEmojiReactions.guildId, guildId)];
     if (startDay !== null) {
@@ -3526,8 +3540,9 @@ export class StatsRepository {
     limit = 10,
     now: Date = new Date(),
   ): Promise<TopEmojiEntry[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const conds = [
       eq(dailyEmojiReactions.guildId, guildId),
@@ -3571,8 +3586,9 @@ export class StatsRepository {
     limit = 10,
     now: Date = new Date(),
   ): Promise<TopEmojiEntry[]> {
-    const endDay = toDayBucket(now);
-    const startDay = getRangeStartDay(range, now);
+    const window = getRangeWindow(range, now);
+    const startDay = window?.startDay ?? null;
+    const endDay = window?.endDay ?? toDayBucket(now);
 
     const conds = [
       eq(dailyEmojiReactions.guildId, guildId),

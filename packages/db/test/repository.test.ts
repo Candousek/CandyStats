@@ -396,4 +396,42 @@ describe('StatsRepository', () => {
     const guildTopAll = await repo.getGuildTopEmojis('g1', 'all', 10, now);
     expect(guildTopAll).toHaveLength(3);
   });
+
+  it('scopes overview, series, channels, emojis, and deltas strictly to custom date ranges', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Custom Range Guild' });
+    await repo.upsertUser({ id: 'u1', username: 'vojta' });
+    await repo.upsertChannel({ id: 'c1', guildId: 'g1', name: 'general', type: 0 });
+
+    const fire = { emojiKey: '🔥', emojiName: '🔥', emojiId: null, animated: false };
+    const prevTs = new Date('2026-11-20T12:00:00.000Z').getTime(); // prev window: 2026-11-18..2026-11-24
+    const inRangeTs = new Date('2026-11-27T12:00:00.000Z').getTime(); // custom: 2026-11-25..2026-12-01 (7d)
+    const afterTs = new Date('2026-12-08T12:00:00.000Z').getTime(); // excluded from custom window
+
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 4, timestamp: prevTs });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 5, timestamp: inRangeTs });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 5, timestamp: inRangeTs });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 9, timestamp: afterTs });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u1', channelId: 'c1', emoji: fire, timestamp: inRangeTs });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u1', channelId: 'c1', emoji: fire, timestamp: afterTs });
+
+    const customRange = 'custom:2026-11-25:2026-12-01' as const;
+    const overview = await repo.getGuildOverview('g1', customRange, now);
+    expect(overview.totalMessages).toBe(2);
+    expect(overview.totalReactions).toBe(1);
+
+    const deltas = await repo.getGuildOverviewDeltas('g1', customRange, now);
+    expect(deltas?.messages).toEqual({ current: 2, previous: 1, percent: 100 });
+
+    const series = await repo.getGuildActivitySeries('g1', customRange, now);
+    expect(series).toHaveLength(7);
+    expect(series[0]?.bucket).toBe('2026-11-25');
+    expect(series[6]?.bucket).toBe('2026-12-01');
+    expect(series.find((p) => p.bucket === '2026-11-27')?.messages).toBe(2);
+
+    const channels = await repo.getGuildChannelBreakdown('g1', { range: customRange, now });
+    expect(channels[0]?.messageCount).toBe(2);
+
+    const emojis = await repo.getGuildTopEmojis('g1', customRange, 10, now);
+    expect(emojis[0]?.count).toBe(1);
+  });
 });

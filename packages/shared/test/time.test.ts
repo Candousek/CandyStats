@@ -7,9 +7,14 @@ import {
   enumerateDays,
   enumerateMonths,
   formatMinutes,
+  formatTimeRangeFilename,
   getPreviousRangeWindow,
   getRangeStartDay,
   getRangeWindow,
+  isCustomTimeRange,
+  isValidUtcDay,
+  makeCustomTimeRange,
+  parseCustomTimeRange,
   toDayBucket,
   toHourBucket,
   toMonthBucket,
@@ -100,5 +105,35 @@ describe('time utilities', () => {
       previous: 0,
       percent: 0,
     });
+  });
+
+  it('validates and resolves custom date ranges and preceding delta windows', () => {
+    expect(isValidUtcDay('2024-02-29')).toBe(true);
+    expect(isValidUtcDay('2026-02-29')).toBe(false);
+    expect(isValidUtcDay('2026-13-01')).toBe(false);
+
+    expect(parseCustomTimeRange('custom:2026-11-10:2026-11-19')).toEqual({
+      startDay: '2026-11-10',
+      endDay: '2026-11-19',
+      days: 10,
+    });
+    expect(parseCustomTimeRange('custom:2026-11-19:2026-11-10')).toBeNull();
+    expect(parseCustomTimeRange('custom:2024-01-01:2026-12-01')).toBeNull();
+    expect(parseCustomTimeRange('custom:2026-02-30:2026-03-02')).toBeNull();
+
+    const custom = makeCustomTimeRange('2026-11-10', '2026-11-19');
+    expect(isCustomTimeRange(custom)).toBe(true);
+    expect(getRangeWindow(custom, ref)).toEqual({
+      startDay: '2026-11-10',
+      endDay: '2026-11-19',
+      days: 10,
+    });
+    expect(getPreviousRangeWindow(custom, ref)).toEqual({
+      startDay: '2026-10-31',
+      endDay: '2026-11-09',
+      days: 10,
+    });
+    expect(formatTimeRangeFilename(custom)).toBe('2026-11-10_to_2026-11-19');
+    expect(formatTimeRangeFilename('30d')).toBe('30d');
   });
 });
