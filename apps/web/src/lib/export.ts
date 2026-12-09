@@ -1,5 +1,5 @@
 import type { StatsRepository } from '@candystats/db';
-import type { LeaderboardSortBy, TimeRange } from '@candystats/shared';
+import { formatTimeRangeFilename, type LeaderboardSortBy, type TimeRange } from '@candystats/shared';
 import { AccessError } from './rbac.js';
 import type { UserSession } from './session.js';
 
@@ -80,7 +80,7 @@ export async function buildExportResponse(options: {
     throw new AccessError(403, 'Only server administrators can export server-wide datasets.');
   }
 
-  const filename = `candystats-${guildId}-${dataset}-${range}.${format}`;
+  const filename = `candystats-${guildId}-${dataset}-${formatTimeRangeFilename(range)}.${format}`;
 
   if (dataset === 'leaderboard') {
     const result = await repo.getGuildLeaderboard(guildId, {

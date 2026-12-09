@@ -14,7 +14,7 @@ export default async function GuildDashboardPage({
   searchParams,
 }: {
   params: Promise<{ guildId: string }>;
-  searchParams: Promise<{ range?: string }>;
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
 }) {
   const session = await getServerSession();
   if (!session) {
@@ -23,7 +23,7 @@ export default async function GuildDashboardPage({
 
   const { guildId } = await params;
   const query = await searchParams;
-  const range = parseRangeParam(query.range, '30d');
+  const range = parseRangeParam(query.range, '30d', query.from, query.to);
   const locale = await getLocaleFromCookies();
   const dict = getDictionary(locale);
 

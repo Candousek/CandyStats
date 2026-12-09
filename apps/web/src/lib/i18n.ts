@@ -48,6 +48,11 @@ export interface WebDictionary {
       '90d': string;
       '1y': string;
       all: string;
+      custom: string;
+      from: string;
+      to: string;
+      apply: string;
+      invalidCustomRange: string;
     };
     kpi: {
       messages: string;
@@ -260,6 +265,11 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         '90d': '90d',
         '1y': '1y',
         all: 'All',
+        custom: 'Custom',
+        from: 'From',
+        to: 'To',
+        apply: 'Apply',
+        invalidCustomRange: 'Select valid dates (From <= To, max 730 days).',
       },
       kpi: {
         messages: 'Messages',
@@ -470,6 +480,11 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         '90d': '90d',
         '1y': '1r',
         all: 'Vše',
+        custom: 'Vlastní',
+        from: 'Od',
+        to: 'Do',
+        apply: 'Použít',
+        invalidCustomRange: 'Vyber platná data (Od <= Do, max 730 dní).',
       },
       kpi: {
         messages: 'Zprávy',

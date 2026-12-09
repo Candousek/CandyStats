@@ -13,12 +13,11 @@ import type { WebDictionary } from '@/lib/i18n';
 import type { ChannelDetailPayload } from '@/lib/rbac';
 import { ActivityChart } from './activity-chart';
 import { ActivityHeatmap } from './activity-heatmap';
+import { DateRangePicker } from './date-range-picker';
 import { GuildIcon } from './guild-icon';
 import { KpiCard } from './kpi-card';
 import { LeaderboardTable } from './leaderboard-table';
 import { TopEmojisCard } from './top-emojis-card';
-
-const RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
 
 export function ChannelDetailClient({
   initialPayload,
@@ -66,7 +65,7 @@ export function ChannelDetailClient({
       <div className="row-between">
         <div className="stack-sm">
           <Link
-            href={`/dashboard/${payload.guild.id}?range=${payload.range}`}
+            href={`/dashboard/${payload.guild.id}?range=${encodeURIComponent(payload.range)}`}
             className="muted row-gap"
             style={{ fontSize: '0.8rem', width: 'fit-content' }}
           >
@@ -128,20 +127,12 @@ export function ChannelDetailClient({
             </div>
           )}
 
-          <div className="segmented" role="group" aria-label="Time range">
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                className="segmented-item mono"
-                data-active={payload.range === r}
-                disabled={loading}
-                onClick={() => refreshChannel({ range: r })}
-              >
-                {dict.dashboard.ranges[r]}
-              </button>
-            ))}
-          </div>
+          <DateRangePicker
+            range={payload.range}
+            disabled={loading}
+            dict={dict}
+            onChange={(next) => refreshChannel({ range: next })}
+          />
         </div>
       </div>
 

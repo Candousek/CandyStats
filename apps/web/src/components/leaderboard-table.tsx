@@ -134,7 +134,7 @@ export function LeaderboardTable({
                     <th scope="row">
                       {clickableUsers ? (
                         <Link
-                          href={`/dashboard/${guildId}/users/${entry.userId}?range=${range}`}
+                          href={`/dashboard/${guildId}/users/${entry.userId}?range=${encodeURIComponent(range)}`}
                           className="row-link"
                         >
                           {inner}

@@ -23,7 +23,7 @@ export async function GET(
 
   const { guildId } = await context.params;
   const search = req.nextUrl.searchParams;
-  const range = parseRangeParam(search.get('range'), '30d');
+  const range = parseRangeParam(search.get('range'), '30d', search.get('from'), search.get('to'));
   const sortBy = parseSortByParam(search.get('sortBy'), 'messages');
   const rawChannelType = search.get('channelType');
   const channelType: 'all' | 'text' | 'voice' =

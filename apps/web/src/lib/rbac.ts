@@ -24,6 +24,11 @@ import type {
   UserGuildStats,
   UserStatsDeltas,
 } from '@candystats/shared';
+import {
+  isCustomTimeRange,
+  isPresetTimeRange,
+  parseCustomTimeRange,
+} from '@candystats/shared';
 import type { UserSession } from './session.js';
 
 export class AccessError extends Error {
@@ -70,11 +75,23 @@ export interface DashboardPayload {
   settingsPayload: GuildSettingsPayload | null;
 }
 
-const VALID_RANGES = new Set<TimeRange>(['7d', '30d', '90d', '1y', 'all']);
-
-export function parseRangeParam(raw: string | null | undefined, fallback: TimeRange = '30d'): TimeRange {
-  if (raw && VALID_RANGES.has(raw as TimeRange)) {
-    return raw as TimeRange;
+export function parseRangeParam(
+  raw: string | null | undefined,
+  fallback: TimeRange = '30d',
+  from?: string | null,
+  to?: string | null,
+): TimeRange {
+  if (from && to) {
+    const candidate = `custom:${from.trim()}:${to.trim()}`;
+    if (parseCustomTimeRange(candidate)) {
+      return candidate as TimeRange;
+    }
+  }
+  if (raw) {
+    const trimmed = raw.trim();
+    if (isPresetTimeRange(trimmed) || isCustomTimeRange(trimmed)) {
+      return trimmed;
+    }
   }
   return fallback;
 }

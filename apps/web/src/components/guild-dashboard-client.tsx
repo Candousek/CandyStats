@@ -14,6 +14,7 @@ import type { DashboardPayload } from '@/lib/rbac';
 import { ActivityChart } from './activity-chart';
 import { ActivityHeatmap } from './activity-heatmap';
 import { ChannelChart } from './channel-chart';
+import { DateRangePicker } from './date-range-picker';
 import { ExportButtons } from './export-buttons';
 import { GuildIcon } from './guild-icon';
 import { InvitesPanel } from './invites-panel';
@@ -22,8 +23,6 @@ import { LeaderboardTable } from './leaderboard-table';
 import { MemberGrowthChart } from './member-growth-chart';
 import { SettingsPanel } from './settings-panel';
 import { TopEmojisCard } from './top-emojis-card';
-
-const RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
 
 export function GuildDashboardClient({
   initialPayload,
@@ -146,20 +145,12 @@ export function GuildDashboardClient({
           )}
 
           {activeTab !== 'settings' && (
-            <div className="segmented" role="group" aria-label="Time range">
-              {RANGES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  className="segmented-item mono"
-                  data-active={payload.range === r}
-                  disabled={loading}
-                  onClick={() => refreshStats({ range: r })}
-                >
-                  {dict.dashboard.ranges[r]}
-                </button>
-              ))}
-            </div>
+            <DateRangePicker
+              range={payload.range}
+              disabled={loading}
+              dict={dict}
+              onChange={(next) => refreshStats({ range: next })}
+            />
           )}
         </div>
       </div>
@@ -371,7 +362,7 @@ export function GuildDashboardClient({
           <div className="two-col-grid">
             {personal.favoriteTextChannel ? (
               <Link
-                href={`/dashboard/${payload.guild.id}/channels/${personal.favoriteTextChannel.channelId}?range=${payload.range}`}
+                href={`/dashboard/${payload.guild.id}/channels/${personal.favoriteTextChannel.channelId}?range=${encodeURIComponent(payload.range)}`}
                 className="card card-padded stack-sm clickable-card"
               >
                 <div className="card-title">{dict.dashboard.personal.favoriteText}</div>
@@ -394,7 +385,7 @@ export function GuildDashboardClient({
 
             {personal.favoriteVoiceChannel ? (
               <Link
-                href={`/dashboard/${payload.guild.id}/channels/${personal.favoriteVoiceChannel.channelId}?range=${payload.range}`}
+                href={`/dashboard/${payload.guild.id}/channels/${personal.favoriteVoiceChannel.channelId}?range=${encodeURIComponent(payload.range)}`}
                 className="card card-padded stack-sm clickable-card"
               >
                 <div className="card-title">{dict.dashboard.personal.favoriteVoice}</div>

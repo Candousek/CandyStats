@@ -17,7 +17,8 @@ export async function GET(
   }
 
   const { guildId, userId } = await context.params;
-  const range = parseRangeParam(req.nextUrl.searchParams.get('range'), '30d');
+  const search = req.nextUrl.searchParams;
+  const range = parseRangeParam(search.get('range'), '30d', search.get('from'), search.get('to'));
 
   try {
     const payload = await loadUserDetailPayload({

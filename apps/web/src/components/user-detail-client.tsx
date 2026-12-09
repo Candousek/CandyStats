@@ -8,11 +8,10 @@ import type { WebDictionary } from '@/lib/i18n';
 import type { UserDetailPayload } from '@/lib/rbac';
 import { ActivityChart } from './activity-chart';
 import { ChannelChart } from './channel-chart';
+import { DateRangePicker } from './date-range-picker';
 import { GuildIcon, UserAvatar } from './guild-icon';
 import { KpiCard } from './kpi-card';
 import { TopEmojisCard } from './top-emojis-card';
-
-const RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
 
 function formatTimestamp(ts: number | null, fallback: string): string {
   if (!ts) return fallback;
@@ -33,7 +32,7 @@ export function UserDetailClient({
     setLoading(true);
     try {
       const res = await fetch(
-        `/api/guilds/${encodeURIComponent(payload.guild.id)}/users/${encodeURIComponent(payload.userStats.userId)}/stats?range=${range}`,
+        `/api/guilds/${encodeURIComponent(payload.guild.id)}/users/${encodeURIComponent(payload.userStats.userId)}/stats?range=${encodeURIComponent(range)}`,
       );
       if (res.ok) {
         setPayload((await res.json()) as UserDetailPayload);
@@ -51,7 +50,7 @@ export function UserDetailClient({
       <div className="row-between">
         <div className="stack-sm">
           <Link
-            href={`/dashboard/${payload.guild.id}?range=${payload.range}`}
+            href={`/dashboard/${payload.guild.id}?range=${encodeURIComponent(payload.range)}`}
             className="muted row-gap"
             style={{ fontSize: '0.8rem', width: 'fit-content' }}
           >
@@ -83,20 +82,12 @@ export function UserDetailClient({
           </div>
         </div>
 
-        <div className="segmented" role="group" aria-label="Time range">
-          {RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              className="segmented-item mono"
-              data-active={payload.range === r}
-              disabled={loading}
-              onClick={() => changeRange(r)}
-            >
-              {dict.dashboard.ranges[r]}
-            </button>
-          ))}
-        </div>
+        <DateRangePicker
+          range={payload.range}
+          disabled={loading}
+          dict={dict}
+          onChange={(next) => changeRange(next)}
+        />
       </div>
 
       <section className="kpi-grid-5">
@@ -173,7 +164,7 @@ export function UserDetailClient({
       <div className="two-col-grid">
         {u.favoriteTextChannel ? (
           <Link
-            href={`/dashboard/${payload.guild.id}/channels/${u.favoriteTextChannel.channelId}?range=${payload.range}`}
+            href={`/dashboard/${payload.guild.id}/channels/${u.favoriteTextChannel.channelId}?range=${encodeURIComponent(payload.range)}`}
             className="card card-padded stack-sm clickable-card"
           >
             <div className="card-title">{dict.dashboard.personal.favoriteText}</div>
@@ -196,7 +187,7 @@ export function UserDetailClient({
 
         {u.favoriteVoiceChannel ? (
           <Link
-            href={`/dashboard/${payload.guild.id}/channels/${u.favoriteVoiceChannel.channelId}?range=${payload.range}`}
+            href={`/dashboard/${payload.guild.id}/channels/${u.favoriteVoiceChannel.channelId}?range=${encodeURIComponent(payload.range)}`}
             className="card card-padded stack-sm clickable-card"
           >
             <div className="card-title">{dict.dashboard.personal.favoriteVoice}</div>

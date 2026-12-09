@@ -42,7 +42,7 @@ export function ChannelChart({
 
   const navigateToChannel = (channelId: string | undefined) => {
     if (!channelId) return;
-    router.push(`/dashboard/${guildId}/channels/${channelId}?range=${range}`);
+    router.push(`/dashboard/${guildId}/channels/${channelId}?range=${encodeURIComponent(range)}`);
   };
 
   return (
@@ -144,7 +144,7 @@ export function ChannelChart({
                   <tr key={ch.channelId}>
                     <th scope="row" className="mono">
                       <Link
-                        href={`/dashboard/${guildId}/channels/${ch.channelId}?range=${range}`}
+                        href={`/dashboard/${guildId}/channels/${ch.channelId}?range=${encodeURIComponent(range)}`}
                         className="row-link"
                       >
                         {ch.type === 2 || ch.type === 13 ? `🔊 ${ch.name}` : `#${ch.name}`}

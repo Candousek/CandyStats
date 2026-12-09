@@ -92,7 +92,7 @@ export function InvitesPanel({
                       <td>
                         {inv.inviterId ? (
                           <Link
-                            href={`/dashboard/${guildId}/users/${inv.inviterId}?range=${range}`}
+                            href={`/dashboard/${guildId}/users/${inv.inviterId}?range=${encodeURIComponent(range)}`}
                             className="row-link"
                           >
                             <UserAvatar
@@ -110,7 +110,7 @@ export function InvitesPanel({
                       <td className="mono">
                         {inv.channelId && inv.channelName ? (
                           <Link
-                            href={`/dashboard/${guildId}/channels/${inv.channelId}?range=${range}`}
+                            href={`/dashboard/${guildId}/channels/${inv.channelId}?range=${encodeURIComponent(range)}`}
                             className="row-link"
                           >
                             #{inv.channelName}
@@ -171,7 +171,7 @@ export function InvitesPanel({
                       <td className="mono muted">#{String(inviter.rank).padStart(2, '0')}</td>
                       <th scope="row">
                         <Link
-                          href={`/dashboard/${guildId}/users/${inviter.userId}?range=${range}`}
+                          href={`/dashboard/${guildId}/users/${inviter.userId}?range=${encodeURIComponent(range)}`}
                           className="row-link"
                         >
                           <UserAvatar

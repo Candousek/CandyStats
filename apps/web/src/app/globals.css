@@ -604,3 +604,28 @@ select {
   text-align: center;
   flex-shrink: 0;
 }
+
+.custom-range-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.date-input {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.24rem 0.45rem;
+  font-size: 0.78rem;
+  color: var(--text);
+}
+
+.date-input:focus {
+  outline: 2px solid var(--accent-msg);
+  outline-offset: -1px;
+}
