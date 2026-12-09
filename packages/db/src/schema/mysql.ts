@@ -344,3 +344,51 @@ export const guildIgnoredRoles = mysqlTable(
     index('guild_ignored_roles_guild_idx').on(table.guildId),
   ],
 );
+
+export const dailyEmojiReactions = mysqlTable(
+  'daily_emoji_reactions',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id', { length: 32 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channelId: varchar('channel_id', { length: 32 })
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    dayBucket: varchar('day_bucket', { length: 10 }).notNull(),
+    emojiKey: varchar('emoji_key', { length: 128 }).notNull(),
+    emojiName: varchar('emoji_name', { length: 128 }).notNull(),
+    emojiId: varchar('emoji_id', { length: 32 }),
+    animated: int('animated').notNull().default(0),
+    count: int('count').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.guildId, table.userId, table.channelId, table.dayBucket, table.emojiKey],
+    }),
+    index('daily_emoji_guild_day_idx').on(table.guildId, table.dayBucket),
+    index('daily_emoji_user_day_idx').on(table.guildId, table.userId, table.dayBucket),
+    index('daily_emoji_channel_day_idx').on(table.guildId, table.channelId, table.dayBucket),
+  ],
+);
+
+export const monthlyEmojiReactions = mysqlTable(
+  'monthly_emoji_reactions',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    monthBucket: varchar('month_bucket', { length: 7 }).notNull(),
+    emojiKey: varchar('emoji_key', { length: 128 }).notNull(),
+    emojiName: varchar('emoji_name', { length: 128 }).notNull(),
+    emojiId: varchar('emoji_id', { length: 32 }),
+    animated: int('animated').notNull().default(0),
+    count: int('count').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.monthBucket, table.emojiKey] }),
+    index('monthly_emoji_guild_idx').on(table.guildId, table.monthBucket),
+  ],
+);

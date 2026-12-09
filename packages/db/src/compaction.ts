@@ -11,7 +11,9 @@ import type { SqliteDatabaseClient } from './client.js';
 import {
   compactionRuns,
   dailyActivity,
+  dailyEmojiReactions,
   hourlyActivity,
+  monthlyEmojiReactions,
   monthlyGuildStats,
   monthlyUserStats,
 } from './schema/sqlite.js';
@@ -206,6 +208,83 @@ export async function compactStats(
       client.db
         .delete(dailyActivity)
         .where(lt(dailyActivity.dayBucket, dailyCutoff))
+        .run();
+    }
+
+    const oldEmojiRows = client.db
+      .select()
+      .from(dailyEmojiReactions)
+      .where(lt(dailyEmojiReactions.dayBucket, dailyCutoff))
+      .all();
+
+    const emojiMonthTotals = new Map<
+      string,
+      {
+        guildId: string;
+        monthBucket: string;
+        emojiKey: string;
+        emojiName: string;
+        emojiId: string | null;
+        animated: number;
+        count: number;
+      }
+    >();
+
+    for (const row of oldEmojiRows) {
+      const monthBucket = row.dayBucket.slice(0, 7);
+      const key = `${row.guildId}:${monthBucket}:${row.emojiKey}`;
+      const existing = emojiMonthTotals.get(key);
+      if (!existing) {
+        emojiMonthTotals.set(key, {
+          guildId: row.guildId,
+          monthBucket,
+          emojiKey: row.emojiKey,
+          emojiName: row.emojiName,
+          emojiId: row.emojiId,
+          animated: row.animated,
+          count: row.count,
+        });
+      } else {
+        existing.emojiName = row.emojiName;
+        existing.emojiId = row.emojiId;
+        existing.animated = row.animated;
+        existing.count += row.count;
+      }
+    }
+
+    for (const entry of emojiMonthTotals.values()) {
+      client.db
+        .insert(monthlyEmojiReactions)
+        .values({
+          guildId: entry.guildId,
+          monthBucket: entry.monthBucket,
+          emojiKey: entry.emojiKey,
+          emojiName: entry.emojiName,
+          emojiId: entry.emojiId,
+          animated: entry.animated,
+          count: entry.count,
+        })
+        .onConflictDoUpdate({
+          target: [
+            monthlyEmojiReactions.guildId,
+            monthlyEmojiReactions.monthBucket,
+            monthlyEmojiReactions.emojiKey,
+          ],
+          set: {
+            emojiName: entry.emojiName,
+            emojiId: entry.emojiId,
+            animated: entry.animated,
+            count: sql`${monthlyEmojiReactions.count} + ${entry.count}`,
+          },
+        })
+        .run();
+      monthlyRowsUpserted += 1;
+    }
+
+    if (oldEmojiRows.length > 0) {
+      client.db
+        .delete(dailyEmojiReactions)
+        .where(lt(dailyEmojiReactions.dayBucket, dailyCutoff))
         .run();
     }
 

@@ -11,6 +11,7 @@ import {
   channels,
   compactionRuns,
   dailyActivity,
+  dailyEmojiReactions,
   guildIgnoredChannels,
   guildIgnoredRoles,
   guildInvites,
@@ -21,6 +22,7 @@ import {
   hourlyActivity,
   inviteJoins,
   memberEvents,
+  monthlyEmojiReactions,
   monthlyGuildStats,
   monthlyUserStats,
   users,
@@ -37,6 +39,19 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const SEED_EMOJIS = [
+  { key: '🔥', weight: 0.24 },
+  { key: '👍', weight: 0.21 },
+  { key: '❤️', weight: 0.16 },
+  { key: '😂', weight: 0.13 },
+  { key: '🚀', weight: 0.09 },
+  { key: '👀', weight: 0.06 },
+  { key: '✅', weight: 0.05 },
+  { key: '🎉', weight: 0.03 },
+  { key: '💯', weight: 0.02 },
+  { key: '⚡', weight: 0.01 },
+];
 
 export interface SeedOptions {
   reset?: boolean;
@@ -127,6 +142,8 @@ export async function seedDummyData(
   const summary = client.sqlite.transaction((): SeedSummary => {
     if (options.reset) {
       client.db.delete(activeVoiceSessions).run();
+      client.db.delete(dailyEmojiReactions).run();
+      client.db.delete(monthlyEmojiReactions).run();
       client.db.delete(guildIgnoredChannels).run();
       client.db.delete(guildIgnoredRoles).run();
       client.db.delete(guildSettings).run();
@@ -411,6 +428,48 @@ export async function seedDummyData(
         client.db.insert(dailyActivity).values(dailyBatch.slice(i, i + 250)).run();
       }
       totalDailyRows += dailyBatch.length;
+
+      const dailyEmojiBatch: Array<typeof dailyEmojiReactions.$inferInsert> = [];
+      for (const row of dailyBatch) {
+        const reactions = row.reactionCount ?? 0;
+        if (reactions <= 0) continue;
+
+        const counts = new Map<string, number>();
+        for (let rIdx = 0; rIdx < reactions; rIdx += 1) {
+          const rVal = rand();
+          let accW = 0;
+          let pickedKey = SEED_EMOJIS[0]!.key;
+          for (const em of SEED_EMOJIS) {
+            accW += em.weight;
+            if (rVal <= accW) {
+              pickedKey = em.key;
+              break;
+            }
+          }
+          counts.set(pickedKey, (counts.get(pickedKey) ?? 0) + 1);
+        }
+
+        for (const [emojiKey, count] of counts.entries()) {
+          dailyEmojiBatch.push({
+            guildId: row.guildId,
+            userId: row.userId,
+            channelId: row.channelId,
+            dayBucket: row.dayBucket,
+            emojiKey,
+            emojiName: emojiKey,
+            emojiId: null,
+            animated: 0,
+            count,
+          });
+        }
+      }
+
+      for (let i = 0; i < dailyEmojiBatch.length; i += 100) {
+        client.db
+          .insert(dailyEmojiReactions)
+          .values(dailyEmojiBatch.slice(i, i + 100))
+          .run();
+      }
 
       for (let i = 0; i < hourlyBatch.length; i += 250) {
         client.db.insert(hourlyActivity).values(hourlyBatch.slice(i, i + 250)).run();

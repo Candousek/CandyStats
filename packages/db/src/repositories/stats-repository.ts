@@ -6,6 +6,7 @@ import {
   type ChannelRecord,
   type ChannelStatsEntry,
   type CompactionRunRecord,
+  type EmojiInput,
   type GuildChannelOption,
   type GuildInviteSummary,
   type GuildOverviewDeltas,
@@ -21,6 +22,7 @@ import {
   type Locale,
   type MemberGrowthPoint,
   type TimeRange,
+  type TopEmojiEntry,
   type TopInviterEntry,
   type UpdateGuildSettingsInput,
   type UserChannelStats,
@@ -47,6 +49,7 @@ import {
   channels,
   compactionRuns,
   dailyActivity,
+  dailyEmojiReactions,
   guildIgnoredChannels,
   guildIgnoredRoles,
   guildInvites,
@@ -57,6 +60,7 @@ import {
   hourlyActivity,
   inviteJoins,
   memberEvents,
+  monthlyEmojiReactions,
   monthlyGuildStats,
   monthlyUserStats,
   users,
@@ -141,6 +145,7 @@ export interface RecordReactionInput {
   guildId: string;
   userId: string;
   channelId: string;
+  emoji?: EmojiInput;
   timestamp?: number;
 }
 
@@ -655,6 +660,39 @@ export class StatsRepository {
           },
         })
         .run();
+
+      if (input.emoji && input.emoji.emojiKey) {
+        const animatedInt = input.emoji.animated ? 1 : 0;
+        this.client.db
+          .insert(dailyEmojiReactions)
+          .values({
+            guildId: input.guildId,
+            userId: input.userId,
+            channelId: input.channelId,
+            dayBucket,
+            emojiKey: input.emoji.emojiKey,
+            emojiName: input.emoji.emojiName,
+            emojiId: input.emoji.emojiId,
+            animated: animatedInt,
+            count: 1,
+          })
+          .onConflictDoUpdate({
+            target: [
+              dailyEmojiReactions.guildId,
+              dailyEmojiReactions.userId,
+              dailyEmojiReactions.channelId,
+              dailyEmojiReactions.dayBucket,
+              dailyEmojiReactions.emojiKey,
+            ],
+            set: {
+              emojiName: input.emoji.emojiName,
+              emojiId: input.emoji.emojiId,
+              animated: animatedInt,
+              count: sql`${dailyEmojiReactions.count} + 1`,
+            },
+          })
+          .run();
+      }
     })();
   }
 
@@ -3374,5 +3412,201 @@ export class StatsRepository {
       .where(and(eq(guildIgnoredRoles.guildId, guildId), eq(guildIgnoredRoles.roleId, roleId)))
       .run();
     return res.changes > 0;
+  }
+
+  private finalizeTopEmojis(
+    entries: Array<Omit<TopEmojiEntry, 'rank' | 'sharePercent'>>,
+    limit: number,
+  ): TopEmojiEntry[] {
+    const filtered = entries.filter((e) => e.count > 0);
+    const totalCount = filtered.reduce((sum, e) => sum + e.count, 0);
+    return filtered
+      .sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return a.emojiName.localeCompare(b.emojiName);
+      })
+      .slice(0, limit)
+      .map((entry, idx) => ({
+        rank: idx + 1,
+        ...entry,
+        sharePercent: totalCount > 0 ? Math.round((entry.count / totalCount) * 1000) / 10 : 0,
+      }));
+  }
+
+  async getGuildTopEmojis(
+    guildId: string,
+    range: TimeRange = '30d',
+    limit = 10,
+    now: Date = new Date(),
+  ): Promise<TopEmojiEntry[]> {
+    const endDay = toDayBucket(now);
+    const startDay = getRangeStartDay(range, now);
+
+    const dailyConds = [eq(dailyEmojiReactions.guildId, guildId)];
+    if (startDay !== null) {
+      dailyConds.push(gte(dailyEmojiReactions.dayBucket, startDay));
+      dailyConds.push(lte(dailyEmojiReactions.dayBucket, endDay));
+    }
+
+    const dailyRows = this.client.db
+      .select({
+        emojiKey: dailyEmojiReactions.emojiKey,
+        emojiName: sql<string>`MAX(${dailyEmojiReactions.emojiName})`,
+        emojiId: sql<string | null>`MAX(${dailyEmojiReactions.emojiId})`,
+        animated: sql<number>`MAX(${dailyEmojiReactions.animated})`,
+        count: sql<number>`SUM(${dailyEmojiReactions.count})`,
+        uniqueUsers: sql<number>`COUNT(DISTINCT ${dailyEmojiReactions.userId})`,
+      })
+      .from(dailyEmojiReactions)
+      .where(and(...dailyConds))
+      .groupBy(dailyEmojiReactions.emojiKey)
+      .all();
+
+    const merged = new Map<
+      string,
+      {
+        emojiKey: string;
+        emojiName: string;
+        emojiId: string | null;
+        animated: boolean;
+        count: number;
+        uniqueUsers: number;
+      }
+    >();
+
+    for (const r of dailyRows) {
+      merged.set(r.emojiKey, {
+        emojiKey: r.emojiKey,
+        emojiName: r.emojiName,
+        emojiId: r.emojiId,
+        animated: Number(r.animated) === 1,
+        count: Number(r.count),
+        uniqueUsers: Number(r.uniqueUsers),
+      });
+    }
+
+    if (startDay === null) {
+      const monthlyRows = this.client.db
+        .select({
+          emojiKey: monthlyEmojiReactions.emojiKey,
+          emojiName: sql<string>`MAX(${monthlyEmojiReactions.emojiName})`,
+          emojiId: sql<string | null>`MAX(${monthlyEmojiReactions.emojiId})`,
+          animated: sql<number>`MAX(${monthlyEmojiReactions.animated})`,
+          count: sql<number>`SUM(${monthlyEmojiReactions.count})`,
+        })
+        .from(monthlyEmojiReactions)
+        .where(eq(monthlyEmojiReactions.guildId, guildId))
+        .groupBy(monthlyEmojiReactions.emojiKey)
+        .all();
+
+      for (const r of monthlyRows) {
+        const existing = merged.get(r.emojiKey);
+        if (!existing) {
+          merged.set(r.emojiKey, {
+            emojiKey: r.emojiKey,
+            emojiName: r.emojiName,
+            emojiId: r.emojiId,
+            animated: Number(r.animated) === 1,
+            count: Number(r.count),
+            uniqueUsers: 0,
+          });
+        } else {
+          existing.count += Number(r.count);
+        }
+      }
+    }
+
+    return this.finalizeTopEmojis([...merged.values()], limit);
+  }
+
+  async getUserTopEmojis(
+    guildId: string,
+    userId: string,
+    range: TimeRange = '30d',
+    limit = 10,
+    now: Date = new Date(),
+  ): Promise<TopEmojiEntry[]> {
+    const endDay = toDayBucket(now);
+    const startDay = getRangeStartDay(range, now);
+
+    const conds = [
+      eq(dailyEmojiReactions.guildId, guildId),
+      eq(dailyEmojiReactions.userId, userId),
+    ];
+    if (startDay !== null) {
+      conds.push(gte(dailyEmojiReactions.dayBucket, startDay));
+      conds.push(lte(dailyEmojiReactions.dayBucket, endDay));
+    }
+
+    const rows = this.client.db
+      .select({
+        emojiKey: dailyEmojiReactions.emojiKey,
+        emojiName: sql<string>`MAX(${dailyEmojiReactions.emojiName})`,
+        emojiId: sql<string | null>`MAX(${dailyEmojiReactions.emojiId})`,
+        animated: sql<number>`MAX(${dailyEmojiReactions.animated})`,
+        count: sql<number>`SUM(${dailyEmojiReactions.count})`,
+      })
+      .from(dailyEmojiReactions)
+      .where(and(...conds))
+      .groupBy(dailyEmojiReactions.emojiKey)
+      .all();
+
+    return this.finalizeTopEmojis(
+      rows.map((r) => ({
+        emojiKey: r.emojiKey,
+        emojiName: r.emojiName,
+        emojiId: r.emojiId,
+        animated: Number(r.animated) === 1,
+        count: Number(r.count),
+        uniqueUsers: 1,
+      })),
+      limit,
+    );
+  }
+
+  async getChannelTopEmojis(
+    guildId: string,
+    channelId: string,
+    range: TimeRange = '30d',
+    limit = 10,
+    now: Date = new Date(),
+  ): Promise<TopEmojiEntry[]> {
+    const endDay = toDayBucket(now);
+    const startDay = getRangeStartDay(range, now);
+
+    const conds = [
+      eq(dailyEmojiReactions.guildId, guildId),
+      eq(dailyEmojiReactions.channelId, channelId),
+    ];
+    if (startDay !== null) {
+      conds.push(gte(dailyEmojiReactions.dayBucket, startDay));
+      conds.push(lte(dailyEmojiReactions.dayBucket, endDay));
+    }
+
+    const rows = this.client.db
+      .select({
+        emojiKey: dailyEmojiReactions.emojiKey,
+        emojiName: sql<string>`MAX(${dailyEmojiReactions.emojiName})`,
+        emojiId: sql<string | null>`MAX(${dailyEmojiReactions.emojiId})`,
+        animated: sql<number>`MAX(${dailyEmojiReactions.animated})`,
+        count: sql<number>`SUM(${dailyEmojiReactions.count})`,
+        uniqueUsers: sql<number>`COUNT(DISTINCT ${dailyEmojiReactions.userId})`,
+      })
+      .from(dailyEmojiReactions)
+      .where(and(...conds))
+      .groupBy(dailyEmojiReactions.emojiKey)
+      .all();
+
+    return this.finalizeTopEmojis(
+      rows.map((r) => ({
+        emojiKey: r.emojiKey,
+        emojiName: r.emojiName,
+        emojiId: r.emojiId,
+        animated: Number(r.animated) === 1,
+        count: Number(r.count),
+        uniqueUsers: Number(r.uniqueUsers),
+      })),
+      limit,
+    );
   }
 }

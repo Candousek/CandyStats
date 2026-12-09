@@ -345,4 +345,55 @@ describe('StatsRepository', () => {
     expect(await repo.removeIgnoredRole('g1', 'r2')).toBe(true);
     expect(await repo.removeIgnoredRole('g1', 'r2')).toBe(false);
   });
+
+  it('tracks and aggregates top Unicode and custom reaction emojis per guild, user, and channel', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Emoji Guild' });
+    await repo.upsertUser({ id: 'u1', username: 'vojta' });
+    await repo.upsertUser({ id: 'u2', username: 'klara' });
+    await repo.upsertChannel({ id: 'c1', guildId: 'g1', name: 'general', type: 0 });
+    await repo.upsertChannel({ id: 'c2', guildId: 'g1', name: 'memes', type: 0 });
+
+    const fire = { emojiKey: '🔥', emojiName: '🔥', emojiId: null, animated: false };
+    const candy = { emojiKey: '999', emojiName: 'candy', emojiId: '999', animated: true };
+    const oldEmoji = { emojiKey: '👋', emojiName: '👋', emojiId: null, animated: false };
+
+    const recentTs = new Date('2026-12-08T12:00:00.000Z').getTime();
+    const oldTs = new Date('2026-10-01T12:00:00.000Z').getTime();
+
+    await repo.recordReaction({ guildId: 'g1', userId: 'u1', channelId: 'c1', emoji: fire, timestamp: recentTs });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u2', channelId: 'c1', emoji: fire, timestamp: recentTs });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u1', channelId: 'c2', emoji: fire, timestamp: recentTs });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u2', channelId: 'c2', emoji: candy, timestamp: recentTs });
+    await repo.recordReaction({ guildId: 'g1', userId: 'u1', channelId: 'c1', emoji: oldEmoji, timestamp: oldTs });
+
+    const guildTop7d = await repo.getGuildTopEmojis('g1', '7d', 10, now);
+    expect(guildTop7d).toHaveLength(2);
+    expect(guildTop7d[0]).toMatchObject({
+      rank: 1,
+      emojiKey: '🔥',
+      count: 3,
+      uniqueUsers: 2,
+      sharePercent: 75,
+    });
+    expect(guildTop7d[1]).toMatchObject({
+      rank: 2,
+      emojiKey: '999',
+      emojiName: 'candy',
+      emojiId: '999',
+      animated: true,
+      count: 1,
+      uniqueUsers: 1,
+      sharePercent: 25,
+    });
+
+    const userTop = await repo.getUserTopEmojis('g1', 'u1', '7d', 10, now);
+    expect(userTop).toHaveLength(1);
+    expect(userTop[0]?.count).toBe(2);
+
+    const ch2Top = await repo.getChannelTopEmojis('g1', 'c2', '7d', 10, now);
+    expect(ch2Top).toHaveLength(2);
+
+    const guildTopAll = await repo.getGuildTopEmojis('g1', 'all', 10, now);
+    expect(guildTopAll).toHaveLength(3);
+  });
 });

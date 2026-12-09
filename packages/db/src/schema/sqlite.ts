@@ -337,3 +337,51 @@ export const guildIgnoredRoles = sqliteTable(
     index('guild_ignored_roles_guild_idx').on(table.guildId),
   ],
 );
+
+export const dailyEmojiReactions = sqliteTable(
+  'daily_emoji_reactions',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channelId: text('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    dayBucket: text('day_bucket').notNull(),
+    emojiKey: text('emoji_key').notNull(),
+    emojiName: text('emoji_name').notNull(),
+    emojiId: text('emoji_id'),
+    animated: integer('animated').notNull().default(0),
+    count: integer('count').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.guildId, table.userId, table.channelId, table.dayBucket, table.emojiKey],
+    }),
+    index('daily_emoji_guild_day_idx').on(table.guildId, table.dayBucket),
+    index('daily_emoji_user_day_idx').on(table.guildId, table.userId, table.dayBucket),
+    index('daily_emoji_channel_day_idx').on(table.guildId, table.channelId, table.dayBucket),
+  ],
+);
+
+export const monthlyEmojiReactions = sqliteTable(
+  'monthly_emoji_reactions',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    monthBucket: text('month_bucket').notNull(),
+    emojiKey: text('emoji_key').notNull(),
+    emojiName: text('emoji_name').notNull(),
+    emojiId: text('emoji_id'),
+    animated: integer('animated').notNull().default(0),
+    count: integer('count').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.monthBucket, table.emojiKey] }),
+    index('monthly_emoji_guild_idx').on(table.guildId, table.monthBucket),
+  ],
+);

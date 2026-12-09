@@ -290,3 +290,21 @@ export interface UpdateGuildSettingsInput {
   ignoredChannelIds?: string[];
   ignoredRoleIds?: string[];
 }
+
+export interface EmojiInput {
+  emojiKey: string;
+  emojiName: string;
+  emojiId: string | null;
+  animated?: boolean;
+}
+
+export interface TopEmojiEntry {
+  rank: number;
+  emojiKey: string;
+  emojiName: string;
+  emojiId: string | null;
+  animated: boolean;
+  count: number;
+  uniqueUsers: number;
+  sharePercent: number;
+}
