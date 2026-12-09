@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle as drizzleBetterSqlite, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { drizzle as drizzleMysql, type MySql2Database } from 'drizzle-orm/mysql2';
@@ -9,6 +10,8 @@ import * as sqliteSchema from './schema/sqlite.js';
 import * as mysqlSchema from './schema/mysql.js';
 
 const logger = createLogger('db:client');
+const clientDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(clientDir, '../../..');
 
 export type DbDialect = 'sqlite' | 'mysql';
 
@@ -38,17 +41,25 @@ export function resolveDbConfig(overrides: DbConfig = {}): Required<Pick<DbConfi
   const envDialect = process.env.DB_DIALECT?.trim().toLowerCase();
   const dialect: DbDialect =
     overrides.dialect ?? (envDialect === 'mysql' ? 'mysql' : 'sqlite');
-  const sqlitePath =
+  const rawSqlitePath =
     overrides.sqlitePath ?? process.env.SQLITE_PATH ?? './data/candystats.db';
+  const sqlitePath =
+    rawSqlitePath === ':memory:' || path.isAbsolute(rawSqlitePath)
+      ? rawSqlitePath
+      : path.resolve(repoRoot, rawSqlitePath);
   const mysqlUrl = overrides.mysqlUrl ?? process.env.DATABASE_URL;
 
   return { dialect, sqlitePath, mysqlUrl };
 }
 
 export function createSqliteClient(sqlitePath?: string): SqliteDatabaseClient {
-  const targetPath = sqlitePath ?? process.env.SQLITE_PATH ?? './data/candystats.db';
-  const isMemory = targetPath === ':memory:';
-  const resolved = isMemory ? targetPath : path.resolve(targetPath);
+  const rawTarget = sqlitePath ?? process.env.SQLITE_PATH ?? './data/candystats.db';
+  const isMemory = rawTarget === ':memory:';
+  const resolved = isMemory
+    ? rawTarget
+    : path.isAbsolute(rawTarget)
+      ? rawTarget
+      : path.resolve(repoRoot, rawTarget);
 
   if (!isMemory) {
     fs.mkdirSync(path.dirname(resolved), { recursive: true });
