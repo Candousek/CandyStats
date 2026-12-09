@@ -114,3 +114,31 @@ export async function getServerSession(): Promise<UserSession | null> {
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   return verifySession(raw);
 }
+
+export function getConfiguredBotOwnerIds(): string[] {
+  const raw = [
+    ...(process.env.BOT_OWNER_ID ? [process.env.BOT_OWNER_ID] : []),
+    ...(process.env.BOT_OWNER_IDS ? process.env.BOT_OWNER_IDS.split(',') : []),
+  ];
+  const deduped: string[] = [];
+  for (const part of raw) {
+    const trimmed = part.trim();
+    if (trimmed && !deduped.includes(trimmed)) {
+      deduped.push(trimmed);
+    }
+  }
+  return deduped;
+}
+
+export function isBotAdmin(session: UserSession | null | undefined): boolean {
+  if (!session) return false;
+  const ownerIds = getConfiguredBotOwnerIds();
+  if (ownerIds.length > 0) {
+    return ownerIds.includes(session.user.id);
+  }
+  return (
+    session.isDemo &&
+    session.user.id === '200000000000000001' &&
+    session.guilds.some((g) => g.isAdmin)
+  );
+}

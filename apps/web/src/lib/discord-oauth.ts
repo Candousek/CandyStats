@@ -153,6 +153,28 @@ export async function fetchDiscordProfileAndGuilds(
   };
 }
 
+export async function leaveGuildViaDiscordApi(
+  guildId: string,
+): Promise<{ leftViaDiscord: boolean; status?: number }> {
+  const token = process.env.DISCORD_TOKEN?.trim();
+  if (!token) {
+    return { leftViaDiscord: false };
+  }
+
+  try {
+    const res = await fetch(`${DISCORD_API_BASE}/users/@me/guilds/${encodeURIComponent(guildId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bot ${token}` },
+    });
+    if (res.status === 204 || res.status === 404) {
+      return { leftViaDiscord: true, status: res.status };
+    }
+    return { leftViaDiscord: false, status: res.status };
+  } catch {
+    return { leftViaDiscord: false };
+  }
+}
+
 export async function buildDemoSession(
   persona: 'admin' | 'member',
   repo: StatsRepository,

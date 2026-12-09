@@ -71,6 +71,10 @@ export async function buildExportResponse(options: {
     throw new AccessError(403, 'You do not have access to this server.');
   }
 
+  if (await repo.isGuildBlocked(guildId)) {
+    throw new AccessError(403, 'This server has been disabled by the bot administrator.');
+  }
+
   const guild = await repo.getGuildById(guildId);
   if (!guild) {
     throw new AccessError(404, 'This server is not tracked by CandyStats.');

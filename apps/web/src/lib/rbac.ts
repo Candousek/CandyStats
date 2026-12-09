@@ -130,6 +130,10 @@ export async function loadDashboardPayload(options: {
     throw new AccessError(403, 'You do not have access to this server.');
   }
 
+  if (await repo.isGuildBlocked(guildId)) {
+    throw new AccessError(403, 'This server has been disabled by the bot administrator.');
+  }
+
   const dbGuild = await repo.getGuildById(guildId);
   if (!dbGuild) {
     throw new AccessError(404, 'This server is not tracked by CandyStats.');
@@ -255,6 +259,10 @@ export async function loadUserDetailPayload(options: {
     throw new AccessError(403, 'You do not have access to this server.');
   }
 
+  if (await repo.isGuildBlocked(guildId)) {
+    throw new AccessError(403, 'This server has been disabled by the bot administrator.');
+  }
+
   const dbGuild = await repo.getGuildById(guildId);
   if (!dbGuild) {
     throw new AccessError(404, 'This server is not tracked by CandyStats.');
@@ -334,6 +342,10 @@ export async function loadChannelDetailPayload(options: {
   const sessionGuild = session.guilds.find((g) => g.id === guildId);
   if (!sessionGuild) {
     throw new AccessError(403, 'You do not have access to this server.');
+  }
+
+  if (await repo.isGuildBlocked(guildId)) {
+    throw new AccessError(403, 'This server has been disabled by the bot administrator.');
   }
 
   const dbGuild = await repo.getGuildById(guildId);
@@ -484,6 +496,10 @@ export async function loadGuildSettingsPayload(options: {
     throw new AccessError(403, 'Only server administrators can manage server settings.');
   }
 
+  if (await repo.isGuildBlocked(guildId)) {
+    throw new AccessError(403, 'This server has been disabled by the bot administrator.');
+  }
+
   const dbGuild = await repo.getGuildById(guildId);
   if (!dbGuild) {
     throw new AccessError(404, 'This server is not tracked by CandyStats.');
@@ -510,6 +526,10 @@ export async function saveGuildSettingsPayload(options: {
   const sessionGuild = session.guilds.find((g) => g.id === guildId);
   if (!sessionGuild || !sessionGuild.isAdmin) {
     throw new AccessError(403, 'Only server administrators can manage server settings.');
+  }
+
+  if (await repo.isGuildBlocked(guildId)) {
+    throw new AccessError(403, 'This server has been disabled by the bot administrator.');
   }
 
   const dbGuild = await repo.getGuildById(guildId);

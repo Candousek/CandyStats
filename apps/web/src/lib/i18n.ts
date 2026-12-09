@@ -6,6 +6,7 @@ export interface WebDictionary {
   appName: string;
   nav: {
     servers: string;
+    botAdmin: string;
     signOut: string;
     demoBadge: string;
     switchTheme: string;
@@ -216,6 +217,52 @@ export interface WebDictionary {
       users: string;
     };
   };
+  admin: {
+    title: string;
+    subtitle: string;
+    ownerNoteDemo: string;
+    kpiTotalServers: string;
+    kpiConnected: string;
+    kpiBlocked: string;
+    kpiMembers: string;
+    allServersTitle: string;
+    searchPlaceholder: string;
+    colServer: string;
+    colMembers: string;
+    colMessages30d: string;
+    colVoice30d: string;
+    colStatus: string;
+    colActions: string;
+    statusConnected: string;
+    statusQueued: string;
+    statusDisconnected: string;
+    statusBlocked: string;
+    openLink: string;
+    disconnect: string;
+    confirmDisconnect: string;
+    cancel: string;
+    block: string;
+    unblock: string;
+    blockTargetPrefix: string;
+    reasonPlaceholder: string;
+    alsoDisconnect: string;
+    confirmBlock: string;
+    blocklistTitle: string;
+    blocklistSubtitle: string;
+    manualGuildPlaceholder: string;
+    addToBlocklist: string;
+    colReason: string;
+    colBlockedAt: string;
+    noReason: string;
+    emptyServers: string;
+    emptyBlocklist: string;
+    msgDisconnectedDiscord: string;
+    msgDisconnectedDemo: string;
+    msgDisconnectedQueued: string;
+    msgBlocked: string;
+    msgUnblocked: string;
+    msgError: string;
+  };
 }
 
 export const webDictionaries: Record<Locale, WebDictionary> = {
@@ -223,6 +270,7 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
     appName: 'CandyStats',
     nav: {
       servers: 'Servers',
+      botAdmin: 'Bot Admin',
       signOut: 'Sign out',
       demoBadge: 'Demo',
       switchTheme: 'Toggle color theme',
@@ -433,11 +481,58 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         users: 'users',
       },
     },
+    admin: {
+      title: 'Bot Administrator Console',
+      subtitle: 'Manage all servers tracked by CandyStats, disconnect the bot, or maintain the blocklist.',
+      ownerNoteDemo: 'BOT_OWNER_ID is not set — demo admin persona has local access. Set BOT_OWNER_ID in .env for Discord OAuth2 owner restriction.',
+      kpiTotalServers: 'Known Servers',
+      kpiConnected: 'Bot Connected',
+      kpiBlocked: 'Blocklisted',
+      kpiMembers: 'Total Members',
+      allServersTitle: 'All Servers',
+      searchPlaceholder: 'Search name or server ID...',
+      colServer: 'Server',
+      colMembers: 'Members',
+      colMessages30d: 'Messages (30d)',
+      colVoice30d: 'Voice (30d)',
+      colStatus: 'Status',
+      colActions: 'Actions',
+      statusConnected: 'Connected',
+      statusQueued: 'Leave queued',
+      statusDisconnected: 'Disconnected',
+      statusBlocked: 'Blocked',
+      openLink: 'Open',
+      disconnect: 'Disconnect',
+      confirmDisconnect: 'Confirm leave',
+      cancel: 'Cancel',
+      block: 'Block',
+      unblock: 'Unblock',
+      blockTargetPrefix: 'Block server:',
+      reasonPlaceholder: 'Optional reason...',
+      alsoDisconnect: 'Disconnect bot immediately',
+      confirmBlock: 'Block Server',
+      blocklistTitle: 'Server Blocklist',
+      blocklistSubtitle: 'Blocklisted servers cannot use commands, record events, or open the dashboard.',
+      manualGuildPlaceholder: 'Discord server ID (snowflake)...',
+      addToBlocklist: 'Block ID',
+      colReason: 'Reason',
+      colBlockedAt: 'Blocked at',
+      noReason: 'No reason specified',
+      emptyServers: 'No servers found.',
+      emptyBlocklist: 'Blocklist is empty.',
+      msgDisconnectedDiscord: 'Bot disconnected via Discord API.',
+      msgDisconnectedDemo: 'Marked server as disconnected (demo mode).',
+      msgDisconnectedQueued: 'Leave request queued for the bot process.',
+      msgBlocked: 'Server added to blocklist.',
+      msgUnblocked: 'Server removed from blocklist.',
+      msgError: 'Action failed.',
+    },
   },
   cs: {
     appName: 'CandyStats',
     nav: {
       servers: 'Servery',
+      botAdmin: 'Bot Admin',
       signOut: 'Odhlásit',
       demoBadge: 'Demo',
       switchTheme: 'Přepnout barevný motiv',
@@ -647,6 +742,52 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         empty: 'Pro toto období zatím nejsou zaznamenány žádné reakce s emoji.',
         users: 'uživatelů',
       },
+    },
+    admin: {
+      title: 'Administrace bota',
+      subtitle: 'Přehled všech serverů, odpojení bota ze serveru a správa blocklistu.',
+      ownerNoteDemo: 'BOT_OWNER_ID není nastaveno — v demo režimu má přístup lokální admin. Pro Discord OAuth2 nastav BOT_OWNER_ID v .env.',
+      kpiTotalServers: 'Známé servery',
+      kpiConnected: 'Bot připojen',
+      kpiBlocked: 'Na blocklistu',
+      kpiMembers: 'Celkem členů',
+      allServersTitle: 'Všechny servery',
+      searchPlaceholder: 'Hledat název nebo ID serveru...',
+      colServer: 'Server',
+      colMembers: 'Členů',
+      colMessages30d: 'Zprávy (30d)',
+      colVoice30d: 'Voice (30d)',
+      colStatus: 'Stav',
+      colActions: 'Akce',
+      statusConnected: 'Připojen',
+      statusQueued: 'Odpojení čeká',
+      statusDisconnected: 'Odpojen',
+      statusBlocked: 'Blokován',
+      openLink: 'Otevřít',
+      disconnect: 'Odpojit',
+      confirmDisconnect: 'Potvrdit odpojení',
+      cancel: 'Zrušit',
+      block: 'Blokovat',
+      unblock: 'Odblokovat',
+      blockTargetPrefix: 'Blokovat server:',
+      reasonPlaceholder: 'Volitelný důvod...',
+      alsoDisconnect: 'Ihned odpojit bota',
+      confirmBlock: 'Zablokovat server',
+      blocklistTitle: 'Blocklist serverů',
+      blocklistSubtitle: 'Blokované servery mají zakázané příkazy, sběr dat i přístup na dashboard.',
+      manualGuildPlaceholder: 'ID Discord serveru (snowflake)...',
+      addToBlocklist: 'Přidat ID',
+      colReason: 'Důvod',
+      colBlockedAt: 'Zablokováno',
+      noReason: 'Bez uvedeného důvodu',
+      emptyServers: 'Žádné servery nenalezeny.',
+      emptyBlocklist: 'Blocklist je prázdný.',
+      msgDisconnectedDiscord: 'Bot odpojen přes Discord API.',
+      msgDisconnectedDemo: 'Server označen jako odpojený (demo režim).',
+      msgDisconnectedQueued: 'Požadavek na odpojení zařazen pro proces bota.',
+      msgBlocked: 'Server přidán na blocklist.',
+      msgUnblocked: 'Server odebrán z blocklistu.',
+      msgError: 'Akce selhala.',
     },
   },
 };

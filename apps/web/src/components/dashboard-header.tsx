@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { LogOut } from 'lucide-react';
+import { LogOut, Shield } from 'lucide-react';
 import type { Locale } from '@candystats/shared';
 import type { WebDictionary } from '@/lib/i18n';
-import type { UserSession } from '@/lib/session';
+import { isBotAdmin, type UserSession } from '@/lib/session';
 import { BrandLogo } from './brand-logo';
 import { LocaleToggle } from './locale-toggle';
 import { ThemeToggle } from './theme-toggle';
@@ -17,6 +17,7 @@ export function DashboardHeader({
   dict: WebDictionary;
 }) {
   const displayName = session.user.globalName ?? session.user.username;
+  const botAdmin = isBotAdmin(session);
 
   return (
     <header className="site-header">
@@ -28,6 +29,12 @@ export function DashboardHeader({
           <Link href="/dashboard" className="btn" style={{ padding: '0.3rem 0.65rem' }}>
             {dict.nav.servers}
           </Link>
+          {botAdmin && (
+            <Link href="/admin" className="btn" style={{ padding: '0.3rem 0.65rem' }}>
+              <Shield size={13} />
+              <span>{dict.nav.botAdmin}</span>
+            </Link>
+          )}
         </div>
 
         <div className="header-actions">
