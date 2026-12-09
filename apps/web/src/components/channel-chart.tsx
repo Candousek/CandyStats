@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Bar,
   BarChart,
@@ -9,10 +11,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatMinutes, type ChannelStatsEntry } from '@candystats/shared';
+import { formatMinutes, type ChannelStatsEntry, type TimeRange } from '@candystats/shared';
 import type { WebDictionary } from '@/lib/i18n';
 
 export function ChannelChart({
+  guildId,
+  range,
   title,
   channels,
   channelType,
@@ -20,6 +24,8 @@ export function ChannelChart({
   dict,
   showFilter = true,
 }: {
+  guildId: string;
+  range: TimeRange;
   title: string;
   channels: ChannelStatsEntry[];
   channelType: 'all' | 'text' | 'voice';
@@ -27,10 +33,17 @@ export function ChannelChart({
   dict: WebDictionary;
   showFilter?: boolean;
 }) {
+  const router = useRouter();
   const chartData = channels.slice(0, 8).map((c) => ({
+    channelId: c.channelId,
     label: c.type === 2 || c.type === 13 ? c.name : `#${c.name}`,
     value: channelType === 'voice' ? c.voiceMinutes : c.messageCount,
   }));
+
+  const navigateToChannel = (channelId: string | undefined) => {
+    if (!channelId) return;
+    router.push(`/dashboard/${guildId}/channels/${channelId}?range=${range}`);
+  };
 
   return (
     <section className="card card-padded stack-md">
@@ -99,6 +112,11 @@ export function ChannelChart({
                   fill={channelType === 'voice' ? 'var(--accent-voice)' : 'var(--accent-msg)'}
                   radius={[0, 4, 4, 0]}
                   barSize={14}
+                  cursor="pointer"
+                  onClick={(entry) => {
+                    const id = (entry as unknown as { channelId?: string })?.channelId;
+                    navigateToChannel(id);
+                  }}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -124,8 +142,13 @@ export function ChannelChart({
                 {channels.map((ch) => (
                   <tr key={ch.channelId}>
                     <th scope="row" className="mono">
-                      {ch.type === 2 || ch.type === 13 ? `🔊 ${ch.name}` : `#${ch.name}`}
-                      {ch.deleted ? ' (deleted)' : ''}
+                      <Link
+                        href={`/dashboard/${guildId}/channels/${ch.channelId}?range=${range}`}
+                        className="row-link"
+                      >
+                        {ch.type === 2 || ch.type === 13 ? `🔊 ${ch.name}` : `#${ch.name}`}
+                        {ch.deleted ? ` (${dict.dashboard.detail.deletedTag})` : ''}
+                      </Link>
                     </th>
                     <td className="mono">
                       <span className="progress-track">

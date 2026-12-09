@@ -424,3 +424,26 @@ select {
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+
+.row-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+  transition: color 120ms ease;
+}
+
+.row-link:hover {
+  color: var(--accent-msg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.clickable-card {
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.clickable-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+}

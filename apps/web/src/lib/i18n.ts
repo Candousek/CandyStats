@@ -106,6 +106,24 @@ export interface WebDictionary {
       neverRan: string;
       policySummary: string;
     };
+    detail: {
+      backToGuild: string;
+      userChannelsTitle: string;
+      reactionsGiven: string;
+      attachmentsShared: string;
+      lastMessage: string;
+      lastVoice: string;
+      never: string;
+      tabChannel: string;
+      tabPersonalChannel: string;
+      shareOfServer: string;
+      topContributors: string;
+      channelHeatmapTitle: string;
+      memberChannelNotice: string;
+      textChannelBadge: string;
+      voiceChannelBadge: string;
+      deletedTag: string;
+    };
   };
 }
 
@@ -214,6 +232,24 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         neverRan: 'Not run yet',
         policySummary: '30d hourly · 365d daily · monthly archive',
       },
+      detail: {
+        backToGuild: 'Back to server',
+        userChannelsTitle: 'Channels Used',
+        reactionsGiven: 'Reactions given',
+        attachmentsShared: 'Attachments',
+        lastMessage: 'Last message',
+        lastVoice: 'Last voice',
+        never: 'Never',
+        tabChannel: 'Channel Overview',
+        tabPersonalChannel: 'My Activity',
+        shareOfServer: 'of server total',
+        topContributors: 'Top Contributors in Channel',
+        channelHeatmapTitle: 'Channel Hourly Heatmap (UTC · 30d)',
+        memberChannelNotice: 'Member view — only your personal activity in this channel is shown.',
+        textChannelBadge: 'Text',
+        voiceChannelBadge: 'Voice',
+        deletedTag: 'deleted',
+      },
     },
   },
   cs: {
@@ -319,6 +355,24 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         lastCompaction: 'Poslední běh',
         neverRan: 'Zatím neproběhla',
         policySummary: '30d hodinové · 365d denní · měsíční archiv',
+      },
+      detail: {
+        backToGuild: 'Zpět na server',
+        userChannelsTitle: 'Používané kanály',
+        reactionsGiven: 'Udělené reakce',
+        attachmentsShared: 'Přílohy',
+        lastMessage: 'Poslední zpráva',
+        lastVoice: 'Poslední voice',
+        never: 'Nikdy',
+        tabChannel: 'Přehled kanálu',
+        tabPersonalChannel: 'Moje aktivita',
+        shareOfServer: 'z celku serveru',
+        topContributors: 'Nejaktivnější členové v kanálu',
+        channelHeatmapTitle: 'Hodinová heatmapa kanálu (UTC · 30d)',
+        memberChannelNotice: 'Členský režim — vidíš pouze svou vlastní aktivitu v tomto kanálu.',
+        textChannelBadge: 'Textový',
+        voiceChannelBadge: 'Voice',
+        deletedTag: 'smazaný',
       },
     },
   },

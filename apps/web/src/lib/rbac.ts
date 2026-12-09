@@ -1,6 +1,8 @@
 import type { StatsRepository } from '@candystats/db';
 import type {
   ActivityPoint,
+  ChannelDetailStats,
+  ChannelRecord,
   ChannelStatsEntry,
   CompactionRunRecord,
   GuildOverviewStats,
@@ -9,6 +11,7 @@ import type {
   LeaderboardResult,
   MemberGrowthPoint,
   TimeRange,
+  UserChannelStats,
   UserGuildStats,
 } from '@candystats/shared';
 import type { UserSession } from './session.js';
@@ -78,10 +81,14 @@ export async function loadDashboardPayload(options: {
     throw new AccessError(403, 'You do not have access to this server.');
   }
 
-  const guild = await repo.getGuildById(guildId);
-  if (!guild) {
+  const dbGuild = await repo.getGuildById(guildId);
+  if (!dbGuild) {
     throw new AccessError(404, 'This server is not tracked by CandyStats.');
   }
+  const guild: GuildRecord = {
+    ...dbGuild,
+    icon: dbGuild.icon ?? sessionGuild.icon,
+  };
 
   const [personalStats, personalSeries, personalChannels] = await Promise.all([
     repo.getUserGuildStats(guildId, session.user.id, range, now),
@@ -135,6 +142,169 @@ export async function loadDashboardPayload(options: {
       channels,
       growth,
       compactionRuns,
+    },
+  };
+}
+
+export interface UserDetailPayload {
+  role: 'admin' | 'member';
+  guild: GuildRecord;
+  range: TimeRange;
+  userStats: UserGuildStats;
+  series: ActivityPoint[];
+  topChannels: ChannelStatsEntry[];
+}
+
+export async function loadUserDetailPayload(options: {
+  repo: StatsRepository;
+  session: UserSession;
+  guildId: string;
+  userId: string;
+  range?: TimeRange;
+  now?: Date;
+}): Promise<UserDetailPayload> {
+  const { repo, session, guildId, userId, range = '30d', now = new Date() } = options;
+
+  const sessionGuild = session.guilds.find((g) => g.id === guildId);
+  if (!sessionGuild) {
+    throw new AccessError(403, 'You do not have access to this server.');
+  }
+
+  const dbGuild = await repo.getGuildById(guildId);
+  if (!dbGuild) {
+    throw new AccessError(404, 'This server is not tracked by CandyStats.');
+  }
+  const guild: GuildRecord = {
+    ...dbGuild,
+    icon: dbGuild.icon ?? sessionGuild.icon,
+  };
+
+  if (!sessionGuild.isAdmin && userId !== session.user.id) {
+    throw new AccessError(403, 'You can only view your own statistics on this server.');
+  }
+
+  const [userStats, series, topChannels] = await Promise.all([
+    repo.getUserGuildStats(guildId, userId, range, now),
+    repo.getUserActivitySeries(guildId, userId, range, now),
+    repo.getUserTopChannels(guildId, userId, range, 15, now),
+  ]);
+
+  if (!userStats) {
+    throw new AccessError(404, 'User statistics were not found on this server.');
+  }
+
+  return {
+    role: sessionGuild.isAdmin ? 'admin' : 'member',
+    guild,
+    range,
+    userStats,
+    series,
+    topChannels,
+  };
+}
+
+export interface ChannelDetailPayload {
+  role: 'admin' | 'member';
+  guild: GuildRecord;
+  channel: ChannelRecord;
+  range: TimeRange;
+  sortBy: 'messages' | 'voice';
+  personal: {
+    stats: UserChannelStats | null;
+    series: ActivityPoint[];
+  };
+  server: {
+    details: ChannelDetailStats;
+    series: ActivityPoint[];
+    heatmap: HeatmapCell[];
+    topUsers: LeaderboardResult;
+  } | null;
+}
+
+export async function loadChannelDetailPayload(options: {
+  repo: StatsRepository;
+  session: UserSession;
+  guildId: string;
+  channelId: string;
+  range?: TimeRange;
+  sortBy?: 'messages' | 'voice';
+  now?: Date;
+}): Promise<ChannelDetailPayload> {
+  const {
+    repo,
+    session,
+    guildId,
+    channelId,
+    range = '30d',
+    sortBy = 'messages',
+    now = new Date(),
+  } = options;
+
+  const sessionGuild = session.guilds.find((g) => g.id === guildId);
+  if (!sessionGuild) {
+    throw new AccessError(403, 'You do not have access to this server.');
+  }
+
+  const dbGuild = await repo.getGuildById(guildId);
+  if (!dbGuild) {
+    throw new AccessError(404, 'This server is not tracked by CandyStats.');
+  }
+  const guild: GuildRecord = {
+    ...dbGuild,
+    icon: dbGuild.icon ?? sessionGuild.icon,
+  };
+
+  const channel = await repo.getChannelById(guildId, channelId);
+  if (!channel) {
+    throw new AccessError(404, 'Channel not found on this server.');
+  }
+
+  const [personalStats, personalSeries] = await Promise.all([
+    repo.getUserChannelStats(guildId, session.user.id, channelId, range, now),
+    repo.getUserChannelActivitySeries(guildId, session.user.id, channelId, range, now),
+  ]);
+
+  if (!sessionGuild.isAdmin) {
+    return {
+      role: 'member',
+      guild,
+      channel,
+      range,
+      sortBy,
+      personal: {
+        stats: personalStats,
+        series: personalSeries,
+      },
+      server: null,
+    };
+  }
+
+  const [details, series, heatmap, topUsers] = await Promise.all([
+    repo.getChannelDetails(guildId, channelId, range, now),
+    repo.getChannelActivitySeries(guildId, channelId, range, now),
+    repo.getChannelHourlyHeatmap(guildId, channelId, 30, now),
+    repo.getChannelTopUsers(guildId, channelId, { sortBy, range, limit: 50, now }),
+  ]);
+
+  if (!details) {
+    throw new AccessError(404, 'Channel not found on this server.');
+  }
+
+  return {
+    role: 'admin',
+    guild,
+    channel,
+    range,
+    sortBy,
+    personal: {
+      stats: personalStats,
+      series: personalSeries,
+    },
+    server: {
+      details,
+      series,
+      heatmap,
+      topUsers,
     },
   };
 }

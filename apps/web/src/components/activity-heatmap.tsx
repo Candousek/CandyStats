@@ -12,10 +12,12 @@ export function ActivityHeatmap({
   cells,
   locale,
   dict,
+  title,
 }: {
   cells: HeatmapCell[];
   locale: Locale;
   dict: WebDictionary;
+  title?: string;
 }) {
   const byKey = new Map(cells.map((c) => [`${c.dayOfWeek}:${c.hour}`, c]));
   const intensities = cells.map((c) => c.messages + Math.round(c.voiceMinutes / 5));
@@ -26,7 +28,7 @@ export function ActivityHeatmap({
     <section className="card card-padded">
       <div className="card-header">
         <div>
-          <h2 className="card-title">{dict.dashboard.charts.heatmapTitle}</h2>
+          <h2 className="card-title">{title ?? dict.dashboard.charts.heatmapTitle}</h2>
           <p className="card-subtitle">{dict.dashboard.charts.heatmapSubtitle}</p>
         </div>
       </div>

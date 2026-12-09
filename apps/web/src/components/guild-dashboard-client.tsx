@@ -9,6 +9,7 @@ import type { DashboardPayload } from '@/lib/rbac';
 import { ActivityChart } from './activity-chart';
 import { ActivityHeatmap } from './activity-heatmap';
 import { ChannelChart } from './channel-chart';
+import { GuildIcon } from './guild-icon';
 import { KpiCard } from './kpi-card';
 import { LeaderboardTable } from './leaderboard-table';
 import { MemberGrowthChart } from './member-growth-chart';
@@ -75,6 +76,12 @@ export function GuildDashboardClient({
             <span>{dict.dashboard.backToServers}</span>
           </Link>
           <div className="row-gap" style={{ gap: '0.65rem' }}>
+            <GuildIcon
+              guildId={payload.guild.id}
+              name={payload.guild.name}
+              icon={payload.guild.icon}
+              size={32}
+            />
             <h1 style={{ margin: 0, fontSize: '1.45rem', letterSpacing: '-0.02em' }}>
               {payload.guild.name}
             </h1>
@@ -176,6 +183,8 @@ export function GuildDashboardClient({
 
           <div className="two-col-grid">
             <ChannelChart
+              guildId={payload.guild.id}
+              range={payload.range}
               title={dict.dashboard.charts.channelsTitle}
               channels={server.channels}
               channelType={payload.channelType}
@@ -188,6 +197,8 @@ export function GuildDashboardClient({
           <ActivityHeatmap cells={server.heatmap} locale={locale} dict={dict} />
 
           <LeaderboardTable
+            guildId={payload.guild.id}
+            range={payload.range}
             entries={server.leaderboard.entries}
             sortBy={payload.sortBy}
             onSortChange={(next) => refreshStats({ sortBy: next })}
@@ -245,37 +256,55 @@ export function GuildDashboardClient({
           />
 
           <div className="two-col-grid">
-            <div className="card card-padded stack-sm">
-              <div className="card-title">{dict.dashboard.personal.favoriteText}</div>
-              <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 600 }}>
-                {personal.favoriteTextChannel
-                  ? `#${personal.favoriteTextChannel.name}`
-                  : dict.dashboard.personal.none}
-              </div>
-              {personal.favoriteTextChannel && (
+            {personal.favoriteTextChannel ? (
+              <Link
+                href={`/dashboard/${payload.guild.id}/channels/${personal.favoriteTextChannel.channelId}?range=${payload.range}`}
+                className="card card-padded stack-sm clickable-card"
+              >
+                <div className="card-title">{dict.dashboard.personal.favoriteText}</div>
+                <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 600 }}>
+                  #{personal.favoriteTextChannel.name}
+                </div>
                 <div className="muted mono" style={{ fontSize: '0.78rem' }}>
                   {personal.favoriteTextChannel.messageCount.toLocaleString('en-US')}{' '}
                   {dict.dashboard.charts.messagesLabel.toLowerCase()}
                 </div>
-              )}
-            </div>
-
-            <div className="card card-padded stack-sm">
-              <div className="card-title">{dict.dashboard.personal.favoriteVoice}</div>
-              <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 600 }}>
-                {personal.favoriteVoiceChannel
-                  ? personal.favoriteVoiceChannel.name
-                  : dict.dashboard.personal.none}
+              </Link>
+            ) : (
+              <div className="card card-padded stack-sm">
+                <div className="card-title">{dict.dashboard.personal.favoriteText}</div>
+                <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 600 }}>
+                  {dict.dashboard.personal.none}
+                </div>
               </div>
-              {personal.favoriteVoiceChannel && (
+            )}
+
+            {personal.favoriteVoiceChannel ? (
+              <Link
+                href={`/dashboard/${payload.guild.id}/channels/${personal.favoriteVoiceChannel.channelId}?range=${payload.range}`}
+                className="card card-padded stack-sm clickable-card"
+              >
+                <div className="card-title">{dict.dashboard.personal.favoriteVoice}</div>
+                <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 600 }}>
+                  {personal.favoriteVoiceChannel.name}
+                </div>
                 <div className="muted mono" style={{ fontSize: '0.78rem' }}>
                   {formatMinutes(personal.favoriteVoiceChannel.voiceMinutes)}
                 </div>
-              )}
-            </div>
+              </Link>
+            ) : (
+              <div className="card card-padded stack-sm">
+                <div className="card-title">{dict.dashboard.personal.favoriteVoice}</div>
+                <div className="mono" style={{ fontSize: '1.1rem', fontWeight: 600 }}>
+                  {dict.dashboard.personal.none}
+                </div>
+              </div>
+            )}
           </div>
 
           <ChannelChart
+            guildId={payload.guild.id}
+            range={payload.range}
             title={dict.dashboard.personal.myChannelsTitle}
             channels={payload.personal.topChannels}
             channelType="all"

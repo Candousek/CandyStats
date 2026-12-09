@@ -5,7 +5,17 @@ import {
   createSqliteClient,
   type SqliteDatabaseClient,
 } from '@candystats/db';
-import { AccessError, loadDashboardPayload } from '@/lib/rbac';
+import {
+  getInitials,
+  resolveGuildIconUrl,
+  resolveUserAvatarUrl,
+} from '@/lib/discord-assets';
+import {
+  AccessError,
+  loadChannelDetailPayload,
+  loadDashboardPayload,
+  loadUserDetailPayload,
+} from '@/lib/rbac';
 import {
   type UserSession,
   hasAdminPermission,
@@ -115,5 +125,91 @@ describe('Web Auth & RBAC', () => {
     await expect(
       loadDashboardPayload({ repo, session, guildId: 'g-untracked', now }),
     ).rejects.toMatchObject({ statusCode: 404 } satisfies Partial<AccessError>);
+  });
+
+  it('enforces RBAC on user detail and channel detail views', async () => {
+    const session: UserSession = {
+      user: { id: 'u1', username: 'vojta', globalName: 'Vojta', avatar: null },
+      guilds: [
+        { id: 'g1', name: 'Admin Guild', icon: null, owner: true, permissions: '8', isAdmin: true },
+        { id: 'g2', name: 'Member Guild', icon: null, owner: false, permissions: '2048', isAdmin: false },
+      ],
+      isDemo: false,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    };
+
+    // Admin can view another user's profile on g1
+    const adminUserView = await loadUserDetailPayload({
+      repo,
+      session,
+      guildId: 'g1',
+      userId: 'u2',
+      range: '30d',
+      now,
+    });
+    expect(adminUserView.userStats.userId).toBe('u2');
+    expect(adminUserView.userStats.messageCount).toBe(1);
+
+    // Member can view self on g2, but is blocked (403) from viewing another user
+    const memberSelfView = await loadUserDetailPayload({
+      repo,
+      session,
+      guildId: 'g2',
+      userId: 'u1',
+      range: '30d',
+      now,
+    });
+    expect(memberSelfView.userStats.userId).toBe('u1');
+
+    await expect(
+      loadUserDetailPayload({ repo, session, guildId: 'g2', userId: 'u2', range: '30d', now }),
+    ).rejects.toMatchObject({ statusCode: 403 } satisfies Partial<AccessError>);
+
+    // Admin channel detail includes server totals + contributors; Member sees only personal stats
+    const adminChannelView = await loadChannelDetailPayload({
+      repo,
+      session,
+      guildId: 'g1',
+      channelId: 'c1',
+      range: '30d',
+      now,
+    });
+    expect(adminChannelView.role).toBe('admin');
+    expect(adminChannelView.server?.details.totalMessages).toBe(2);
+    expect(adminChannelView.server?.topUsers.entries).toHaveLength(2);
+
+    const memberChannelView = await loadChannelDetailPayload({
+      repo,
+      session,
+      guildId: 'g2',
+      channelId: 'c2',
+      range: '30d',
+      now,
+    });
+    expect(memberChannelView.role).toBe('member');
+    expect(memberChannelView.server).toBeNull();
+    expect(memberChannelView.personal.stats?.messageCount).toBe(1);
+
+    await expect(
+      loadChannelDetailPayload({ repo, session, guildId: 'g1', channelId: 'missing', now }),
+    ).rejects.toMatchObject({ statusCode: 404 } satisfies Partial<AccessError>);
+  });
+
+  it('resolves Discord CDN and local icon/avatar URLs and initials', () => {
+    expect(resolveGuildIconUrl('123', null)).toBeNull();
+    expect(resolveGuildIconUrl('123', '/guild-icons/candy-dev.svg')).toBe(
+      '/guild-icons/candy-dev.svg',
+    );
+    expect(resolveGuildIconUrl('123', 'abc999')).toBe(
+      'https://cdn.discordapp.com/icons/123/abc999.webp?size=128',
+    );
+    expect(resolveGuildIconUrl('123', 'a_anim123')).toBe(
+      'https://cdn.discordapp.com/icons/123/a_anim123.gif?size=128',
+    );
+    expect(resolveUserAvatarUrl('456', 'avhash')).toBe(
+      'https://cdn.discordapp.com/avatars/456/avhash.webp?size=128',
+    );
+    expect(getInitials('Candy Dev Community')).toBe('CD');
+    expect(getInitials('Vojta')).toBe('VO');
   });
 });
