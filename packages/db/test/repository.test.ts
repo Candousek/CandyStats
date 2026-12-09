@@ -211,4 +211,81 @@ describe('StatsRepository', () => {
     expect(userChSeries).toHaveLength(7);
     expect(userChSeries[6]?.messages).toBe(2);
   });
+
+  it('computes period-over-period deltas and invite summaries accurately', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Delta & Invite Guild', memberCount: 40 });
+    await repo.upsertUser({ id: 'u1', username: 'alice', globalName: 'Alice' });
+    await repo.upsertUser({ id: 'u2', username: 'bob', globalName: 'Bob' });
+    await repo.upsertUser({ id: 'u3', username: 'charlie' });
+    await repo.upsertChannel({ id: 'c1', guildId: 'g1', name: 'general', type: 0 });
+
+    // Previous 7d window (2026-11-26 .. 2026-12-02): 2 messages
+    const prevTs = new Date('2026-11-30T10:00:00.000Z').getTime();
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 4, timestamp: prevTs });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 4, timestamp: prevTs });
+
+    // Current 7d window (2026-12-03 .. 2026-12-09): 3 messages (+50%)
+    const curTs = new Date('2026-12-08T10:00:00.000Z').getTime();
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 4, timestamp: curTs });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 'c1', wordCount: 4, timestamp: curTs });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u2', channelId: 'c1', wordCount: 4, timestamp: curTs });
+
+    const guildDeltas = await repo.getGuildOverviewDeltas('g1', '7d', now);
+    expect(guildDeltas?.messages.percent).toBe(50);
+    expect(guildDeltas?.activeUsers.percent).toBe(100);
+    expect(await repo.getGuildOverviewDeltas('g1', 'all', now)).toBeNull();
+
+    const userDeltas = await repo.getUserGuildDeltas('g1', 'u1', '7d', now);
+    expect(userDeltas?.messages).toEqual({ current: 2, previous: 2, percent: 0 });
+
+    const chDeltas = await repo.getChannelDetailsDeltas('g1', 'c1', '7d', now);
+    expect(chDeltas?.messages.percent).toBe(50);
+
+    // Invites
+    await repo.upsertInvite({
+      guildId: 'g1',
+      code: 'welcome',
+      inviterId: 'u1',
+      channelId: 'c1',
+      uses: 5,
+      maxUses: 0,
+    });
+    await repo.upsertInvite({
+      guildId: 'g1',
+      code: 'old-code',
+      inviterId: 'u2',
+      channelId: 'c1',
+      uses: 3,
+      maxUses: 5,
+    });
+    await repo.markInviteDeleted('g1', 'old-code');
+
+    await repo.recordInviteJoin({
+      guildId: 'g1',
+      userId: 'u3',
+      inviteCode: 'welcome',
+      inviterId: 'u1',
+      channelId: 'c1',
+      uses: 6,
+      timestamp: curTs,
+    });
+    await repo.recordInviteJoin({
+      guildId: 'g1',
+      userId: 'u2',
+      inviteCode: 'old-code',
+      inviterId: 'u2',
+      channelId: 'c1',
+      uses: 4,
+      timestamp: prevTs,
+    });
+
+    const summary7d = await repo.getGuildInviteSummary('g1', '7d', now);
+    expect(summary7d.activeCodes).toBe(1);
+    expect(summary7d.totalJoinsInRange).toBe(1);
+    expect(summary7d.totalAllTimeUses).toBe(10);
+    expect(summary7d.invites[0]?.code).toBe('welcome');
+    expect(summary7d.invites[0]?.joinsInRange).toBe(1);
+    expect(summary7d.topInviters[0]?.userId).toBe('u1');
+    expect(summary7d.topInviters[0]?.joinsInRange).toBe(1);
+  });
 });

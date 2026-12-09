@@ -232,3 +232,56 @@ export const compactionRuns = mysqlTable('compaction_runs', {
   monthlyRowsUpserted: int('monthly_rows_upserted').notNull(),
   durationMs: int('duration_ms').notNull(),
 });
+
+export const guildInvites = mysqlTable(
+  'guild_invites',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    code: varchar('code', { length: 64 }).notNull(),
+    inviterId: varchar('inviter_id', { length: 32 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    channelId: varchar('channel_id', { length: 32 }).references(() => channels.id, {
+      onDelete: 'set null',
+    }),
+    uses: int('uses').notNull().default(0),
+    maxUses: int('max_uses').notNull().default(0),
+    temporary: int('temporary').notNull().default(0),
+    deleted: int('deleted').notNull().default(0),
+    createdAt: bigint('created_at', { mode: 'number' }),
+    expiresAt: bigint('expires_at', { mode: 'number' }),
+    lastUsedAt: bigint('last_used_at', { mode: 'number' }),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.code] }),
+    index('guild_invites_uses_idx').on(table.guildId, table.uses),
+    index('guild_invites_inviter_idx').on(table.guildId, table.inviterId),
+  ],
+);
+
+export const inviteJoins = mysqlTable(
+  'invite_joins',
+  {
+    id: int('id').primaryKey().autoincrement(),
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id', { length: 32 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    inviteCode: varchar('invite_code', { length: 64 }).notNull(),
+    inviterId: varchar('inviter_id', { length: 32 }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    joinedAt: bigint('joined_at', { mode: 'number' }).notNull(),
+    dayBucket: varchar('day_bucket', { length: 10 }).notNull(),
+  },
+  (table) => [
+    index('invite_joins_guild_day_idx').on(table.guildId, table.dayBucket),
+    index('invite_joins_code_idx').on(table.guildId, table.inviteCode),
+    index('invite_joins_inviter_idx').on(table.guildId, table.inviterId),
+  ],
+);

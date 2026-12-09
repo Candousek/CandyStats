@@ -55,6 +55,12 @@ export function diffDaysUtc(dayA: string, dayB: string): number {
   return Math.round((b - a) / MS_PER_DAY);
 }
 
+export interface DateWindow {
+  startDay: string;
+  endDay: string;
+  days: number;
+}
+
 /**
  * Returns the inclusive UTC start day (`YYYY-MM-DD`) for a time range,
  * or `null` for `'all'`.
@@ -72,6 +78,36 @@ export function getRangeStartDay(range: TimeRange, now: Date = new Date()): stri
     case 'all':
       return null;
   }
+}
+
+export function getRangeWindow(range: TimeRange, now: Date = new Date()): DateWindow | null {
+  const startDay = getRangeStartDay(range, now);
+  if (!startDay) return null;
+  const endDay = toDayBucket(now);
+  return {
+    startDay,
+    endDay,
+    days: Math.max(1, diffDaysUtc(startDay, endDay) + 1),
+  };
+}
+
+/**
+ * Returns the immediately preceding equal-length UTC window for period-over-period deltas,
+ * or `null` when `range === 'all'`.
+ */
+export function getPreviousRangeWindow(
+  range: TimeRange,
+  now: Date = new Date(),
+): DateWindow | null {
+  const current = getRangeWindow(range, now);
+  if (!current) return null;
+  const prevEndDate = addDaysUtc(parseDayToUtcDate(current.startDay), -1);
+  const prevStartDate = addDaysUtc(prevEndDate, -(current.days - 1));
+  return {
+    startDay: toDayBucket(prevStartDate),
+    endDay: toDayBucket(prevEndDate),
+    days: current.days,
+  };
 }
 
 /** Lists every UTC `YYYY-MM-DD` bucket between `startDay` and `endDay` inclusive. */

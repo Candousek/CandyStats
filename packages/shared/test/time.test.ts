@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { computeMetricDelta } from '../src/metrics.js';
 import {
   addDaysUtc,
   addHoursUtc,
@@ -6,7 +7,9 @@ import {
   enumerateDays,
   enumerateMonths,
   formatMinutes,
+  getPreviousRangeWindow,
   getRangeStartDay,
+  getRangeWindow,
   toDayBucket,
   toHourBucket,
   toMonthBucket,
@@ -62,5 +65,40 @@ describe('time utilities', () => {
     expect(formatMinutes(45)).toBe('45m');
     expect(formatMinutes(125)).toBe('2h 5m');
     expect(formatMinutes(-10)).toBe('0m');
+  });
+
+  it('computes current/previous date windows and metric deltas', () => {
+    expect(getRangeWindow('7d', ref)).toEqual({
+      startDay: '2026-12-03',
+      endDay: '2026-12-09',
+      days: 7,
+    });
+    expect(getPreviousRangeWindow('7d', ref)).toEqual({
+      startDay: '2026-11-26',
+      endDay: '2026-12-02',
+      days: 7,
+    });
+    expect(getPreviousRangeWindow('all', ref)).toBeNull();
+
+    expect(computeMetricDelta(120, 100)).toEqual({
+      current: 120,
+      previous: 100,
+      percent: 20,
+    });
+    expect(computeMetricDelta(50, 100)).toEqual({
+      current: 50,
+      previous: 100,
+      percent: -50,
+    });
+    expect(computeMetricDelta(15, 0)).toEqual({
+      current: 15,
+      previous: 0,
+      percent: null,
+    });
+    expect(computeMetricDelta(0, 0)).toEqual({
+      current: 0,
+      previous: 0,
+      percent: 0,
+    });
   });
 });

@@ -179,3 +179,71 @@ export interface UserChannelStats {
   voiceMinutes: number;
   activeDays: number;
 }
+
+export interface MetricDelta {
+  current: number;
+  previous: number;
+  /** Percentage change vs previous period, or `null` when `previous === 0 && current > 0`. */
+  percent: number | null;
+}
+
+export interface GuildOverviewDeltas {
+  messages: MetricDelta;
+  voiceMinutes: MetricDelta;
+  reactions: MetricDelta;
+  activeUsers: MetricDelta;
+  activeChannels: MetricDelta;
+}
+
+export interface UserStatsDeltas {
+  messages: MetricDelta;
+  voiceMinutes: MetricDelta;
+  reactions: MetricDelta;
+}
+
+export interface ChannelDetailDeltas {
+  messages: MetricDelta;
+  voiceMinutes: MetricDelta;
+  reactions: MetricDelta;
+  activeUsers: MetricDelta;
+}
+
+export interface InviteStatsEntry {
+  code: string;
+  guildId: string;
+  inviterId: string | null;
+  inviterUsername: string | null;
+  inviterGlobalName: string | null;
+  inviterAvatar: string | null;
+  channelId: string | null;
+  channelName: string | null;
+  uses: number;
+  maxUses: number;
+  joinsInRange: number;
+  temporary: boolean;
+  deleted: boolean;
+  createdAt: number | null;
+  expiresAt: number | null;
+  lastUsedAt: number | null;
+}
+
+export interface TopInviterEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  globalName: string | null;
+  avatar: string | null;
+  joinsInRange: number;
+  totalUses: number;
+  activeCodes: number;
+}
+
+export interface GuildInviteSummary {
+  guildId: string;
+  range: import('./time.js').TimeRange;
+  totalJoinsInRange: number;
+  totalAllTimeUses: number;
+  activeCodes: number;
+  invites: InviteStatsEntry[];
+  topInviters: TopInviterEntry[];
+}

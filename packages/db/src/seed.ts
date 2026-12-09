@@ -11,9 +11,11 @@ import {
   channels,
   compactionRuns,
   dailyActivity,
+  guildInvites,
   guildMembers,
   guilds,
   hourlyActivity,
+  inviteJoins,
   memberEvents,
   monthlyGuildStats,
   monthlyUserStats,
@@ -121,6 +123,8 @@ export async function seedDummyData(
   const summary = client.sqlite.transaction((): SeedSummary => {
     if (options.reset) {
       client.db.delete(activeVoiceSessions).run();
+      client.db.delete(inviteJoins).run();
+      client.db.delete(guildInvites).run();
       client.db.delete(hourlyActivity).run();
       client.db.delete(dailyActivity).run();
       client.db.delete(monthlyGuildStats).run();
@@ -465,6 +469,135 @@ export async function seedDummyData(
             updatedAt: nowMs,
           })
           .run();
+      }
+
+      // Seed realistic invite codes & historical invite_joins for both guilds
+      const inviteDefs =
+        guildDef.id === '100000000000000001'
+          ? [
+              {
+                code: 'candydev',
+                inviterId: SEED_USERS[0]!.id,
+                channelId: guildDef.channels[0]!.id,
+                maxUses: 0,
+                deleted: false,
+                baseWeight: 0.46,
+              },
+              {
+                code: 'ts-guild-24',
+                inviterId: SEED_USERS[1]!.id,
+                channelId: guildDef.channels[1]!.id,
+                maxUses: 100,
+                deleted: false,
+                baseWeight: 0.28,
+              },
+              {
+                code: 'meetup-prg',
+                inviterId: SEED_USERS[2]!.id,
+                channelId: guildDef.channels[0]!.id,
+                maxUses: 25,
+                deleted: false,
+                baseWeight: 0.16,
+              },
+              {
+                code: 'legacy-oct',
+                inviterId: SEED_USERS[3]!.id,
+                channelId: guildDef.channels[2]!.id,
+                maxUses: 20,
+                deleted: true,
+                baseWeight: 0.1,
+              },
+            ]
+          : [
+              {
+                code: 'prague-gg',
+                inviterId: SEED_USERS[1]!.id,
+                channelId: guildDef.channels[0]!.id,
+                maxUses: 0,
+                deleted: false,
+                baseWeight: 0.55,
+              },
+              {
+                code: 'squad-lfg',
+                inviterId: SEED_USERS[0]!.id,
+                channelId: guildDef.channels[1]!.id,
+                maxUses: 50,
+                deleted: false,
+                baseWeight: 0.3,
+              },
+              {
+                code: 'lan-2026',
+                inviterId: SEED_USERS[4]!.id,
+                channelId: guildDef.channels[0]!.id,
+                maxUses: 15,
+                deleted: true,
+                baseWeight: 0.15,
+              },
+            ];
+
+      const inviteJoinBatch: Array<typeof inviteJoins.$inferInsert> = [];
+      const inviteStatsMap = new Map<string, { uses: number; lastUsedAt: number | null }>();
+      for (const inv of inviteDefs) {
+        inviteStatsMap.set(inv.code, { uses: 0, lastUsedAt: null });
+      }
+
+      for (const ev of memberEventsBatch) {
+        const joinCount = ev.joins ?? 0;
+        for (let j = 0; j < joinCount; j += 1) {
+          const rVal = rand();
+          let accW = 0;
+          let picked = inviteDefs[0]!;
+          for (const inv of inviteDefs) {
+            accW += inv.baseWeight;
+            if (rVal <= accW) {
+              picked = inv;
+              break;
+            }
+          }
+          const joinDate = new Date(`${ev.dayBucket}T16:00:00.000Z`);
+          const joinTs = joinDate.getTime() + Math.floor(rand() * 3_600_000);
+          const joiningUser = SEED_USERS[Math.floor(rand() * SEED_USERS.length)]!;
+
+          inviteJoinBatch.push({
+            guildId: guildDef.id,
+            userId: joiningUser.id,
+            inviteCode: picked.code,
+            inviterId: picked.inviterId,
+            joinedAt: joinTs,
+            dayBucket: ev.dayBucket,
+          });
+
+          const st = inviteStatsMap.get(picked.code)!;
+          st.uses += 1;
+          if (!st.lastUsedAt || joinTs > st.lastUsedAt) {
+            st.lastUsedAt = joinTs;
+          }
+        }
+      }
+
+      for (const inv of inviteDefs) {
+        const st = inviteStatsMap.get(inv.code)!;
+        client.db
+          .insert(guildInvites)
+          .values({
+            guildId: guildDef.id,
+            code: inv.code,
+            inviterId: inv.inviterId,
+            channelId: inv.channelId,
+            uses: st.uses,
+            maxUses: inv.maxUses,
+            temporary: 0,
+            deleted: inv.deleted ? 1 : 0,
+            createdAt: joinedAt,
+            expiresAt: null,
+            lastUsedAt: st.lastUsedAt,
+            updatedAt: nowMs,
+          })
+          .run();
+      }
+
+      for (let i = 0; i < inviteJoinBatch.length; i += 250) {
+        client.db.insert(inviteJoins).values(inviteJoinBatch.slice(i, i + 250)).run();
       }
     }
 

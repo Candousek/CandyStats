@@ -1,27 +1,36 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import {
   type ActivityPoint,
+  type ChannelDetailDeltas,
   type ChannelDetailStats,
   type ChannelRecord,
   type ChannelStatsEntry,
   type CompactionRunRecord,
+  type GuildInviteSummary,
+  type GuildOverviewDeltas,
   type GuildOverviewStats,
   type GuildRecord,
   type HeatmapCell,
+  type InviteStatsEntry,
   type LeaderboardEntry,
   type LeaderboardResult,
   type LeaderboardSortBy,
   type Locale,
   type MemberGrowthPoint,
   type TimeRange,
+  type TopInviterEntry,
   type UserChannelStats,
   type UserGuildStats,
   type UserRecord,
+  type UserStatsDeltas,
   addDaysUtc,
+  computeMetricDelta,
   diffDaysUtc,
   enumerateDays,
   enumerateMonths,
+  getPreviousRangeWindow,
   getRangeStartDay,
+  getRangeWindow,
   parseDayToUtcDate,
   toDayBucket,
   toHourBucket,
@@ -34,14 +43,42 @@ import {
   channels,
   compactionRuns,
   dailyActivity,
+  guildInvites,
   guildMembers,
   guilds,
   hourlyActivity,
+  inviteJoins,
   memberEvents,
   monthlyGuildStats,
   monthlyUserStats,
   users,
 } from '../schema/sqlite.js';
+
+export interface UpsertInviteInput {
+  guildId: string;
+  code: string;
+  inviterId?: string | null;
+  channelId?: string | null;
+  uses?: number;
+  maxUses?: number;
+  temporary?: boolean;
+  deleted?: boolean;
+  createdAt?: number | null;
+  expiresAt?: number | null;
+  lastUsedAt?: number | null;
+  updatedAt?: number;
+}
+
+export interface RecordInviteJoinInput {
+  guildId: string;
+  userId: string;
+  inviteCode: string;
+  inviterId?: string | null;
+  channelId?: string | null;
+  uses?: number;
+  maxUses?: number;
+  timestamp?: number;
+}
 
 export interface UpsertGuildInput {
   id: string;
@@ -2582,5 +2619,469 @@ export class StatsRepository {
           voiceMinutes: 0,
         },
     );
+  }
+
+  private queryGuildWindowMetrics(guildId: string, startDay: string, endDay: string) {
+    const agg = this.client.db
+      .select({
+        messages: sql<number>`COALESCE(SUM(${dailyActivity.messageCount}), 0)`,
+        voiceMinutes: sql<number>`COALESCE(SUM(${dailyActivity.voiceMinutes}), 0)`,
+        reactions: sql<number>`COALESCE(SUM(${dailyActivity.reactionCount}), 0)`,
+        activeUsers: sql<number>`COUNT(DISTINCT ${dailyActivity.userId})`,
+        activeChannels: sql<number>`COUNT(DISTINCT ${dailyActivity.channelId})`,
+      })
+      .from(dailyActivity)
+      .where(
+        and(
+          eq(dailyActivity.guildId, guildId),
+          gte(dailyActivity.dayBucket, startDay),
+          lte(dailyActivity.dayBucket, endDay),
+        ),
+      )
+      .get();
+
+    return {
+      messages: Number(agg?.messages ?? 0),
+      voiceMinutes: Number(agg?.voiceMinutes ?? 0),
+      reactions: Number(agg?.reactions ?? 0),
+      activeUsers: Number(agg?.activeUsers ?? 0),
+      activeChannels: Number(agg?.activeChannels ?? 0),
+    };
+  }
+
+  async getGuildOverviewDeltas(
+    guildId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<GuildOverviewDeltas | null> {
+    const currentWin = getRangeWindow(range, now);
+    const prevWin = getPreviousRangeWindow(range, now);
+    if (!currentWin || !prevWin) return null;
+
+    const cur = this.queryGuildWindowMetrics(guildId, currentWin.startDay, currentWin.endDay);
+    const prev = this.queryGuildWindowMetrics(guildId, prevWin.startDay, prevWin.endDay);
+
+    return {
+      messages: computeMetricDelta(cur.messages, prev.messages),
+      voiceMinutes: computeMetricDelta(cur.voiceMinutes, prev.voiceMinutes),
+      reactions: computeMetricDelta(cur.reactions, prev.reactions),
+      activeUsers: computeMetricDelta(cur.activeUsers, prev.activeUsers),
+      activeChannels: computeMetricDelta(cur.activeChannels, prev.activeChannels),
+    };
+  }
+
+  private queryUserWindowMetrics(
+    guildId: string,
+    userId: string,
+    startDay: string,
+    endDay: string,
+  ) {
+    const agg = this.client.db
+      .select({
+        messages: sql<number>`COALESCE(SUM(${dailyActivity.messageCount}), 0)`,
+        voiceMinutes: sql<number>`COALESCE(SUM(${dailyActivity.voiceMinutes}), 0)`,
+        reactions: sql<number>`COALESCE(SUM(${dailyActivity.reactionCount}), 0)`,
+      })
+      .from(dailyActivity)
+      .where(
+        and(
+          eq(dailyActivity.guildId, guildId),
+          eq(dailyActivity.userId, userId),
+          gte(dailyActivity.dayBucket, startDay),
+          lte(dailyActivity.dayBucket, endDay),
+        ),
+      )
+      .get();
+
+    return {
+      messages: Number(agg?.messages ?? 0),
+      voiceMinutes: Number(agg?.voiceMinutes ?? 0),
+      reactions: Number(agg?.reactions ?? 0),
+    };
+  }
+
+  async getUserGuildDeltas(
+    guildId: string,
+    userId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<UserStatsDeltas | null> {
+    const currentWin = getRangeWindow(range, now);
+    const prevWin = getPreviousRangeWindow(range, now);
+    if (!currentWin || !prevWin) return null;
+
+    const cur = this.queryUserWindowMetrics(guildId, userId, currentWin.startDay, currentWin.endDay);
+    const prev = this.queryUserWindowMetrics(guildId, userId, prevWin.startDay, prevWin.endDay);
+
+    return {
+      messages: computeMetricDelta(cur.messages, prev.messages),
+      voiceMinutes: computeMetricDelta(cur.voiceMinutes, prev.voiceMinutes),
+      reactions: computeMetricDelta(cur.reactions, prev.reactions),
+    };
+  }
+
+  private queryChannelWindowMetrics(
+    guildId: string,
+    channelId: string,
+    startDay: string,
+    endDay: string,
+  ) {
+    const agg = this.client.db
+      .select({
+        messages: sql<number>`COALESCE(SUM(${dailyActivity.messageCount}), 0)`,
+        voiceMinutes: sql<number>`COALESCE(SUM(${dailyActivity.voiceMinutes}), 0)`,
+        reactions: sql<number>`COALESCE(SUM(${dailyActivity.reactionCount}), 0)`,
+        activeUsers: sql<number>`COUNT(DISTINCT ${dailyActivity.userId})`,
+      })
+      .from(dailyActivity)
+      .where(
+        and(
+          eq(dailyActivity.guildId, guildId),
+          eq(dailyActivity.channelId, channelId),
+          gte(dailyActivity.dayBucket, startDay),
+          lte(dailyActivity.dayBucket, endDay),
+        ),
+      )
+      .get();
+
+    return {
+      messages: Number(agg?.messages ?? 0),
+      voiceMinutes: Number(agg?.voiceMinutes ?? 0),
+      reactions: Number(agg?.reactions ?? 0),
+      activeUsers: Number(agg?.activeUsers ?? 0),
+    };
+  }
+
+  async getChannelDetailsDeltas(
+    guildId: string,
+    channelId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<ChannelDetailDeltas | null> {
+    const currentWin = getRangeWindow(range, now);
+    const prevWin = getPreviousRangeWindow(range, now);
+    if (!currentWin || !prevWin) return null;
+
+    const cur = this.queryChannelWindowMetrics(
+      guildId,
+      channelId,
+      currentWin.startDay,
+      currentWin.endDay,
+    );
+    const prev = this.queryChannelWindowMetrics(
+      guildId,
+      channelId,
+      prevWin.startDay,
+      prevWin.endDay,
+    );
+
+    return {
+      messages: computeMetricDelta(cur.messages, prev.messages),
+      voiceMinutes: computeMetricDelta(cur.voiceMinutes, prev.voiceMinutes),
+      reactions: computeMetricDelta(cur.reactions, prev.reactions),
+      activeUsers: computeMetricDelta(cur.activeUsers, prev.activeUsers),
+    };
+  }
+
+  async upsertInvite(input: UpsertInviteInput): Promise<void> {
+    const now = input.updatedAt ?? Date.now();
+    this.client.sqlite.transaction(() => {
+      this.ensureGuildStubSync(input.guildId, now);
+      if (input.inviterId) {
+        this.ensureUserStubSync(input.inviterId, now);
+      }
+      if (input.channelId) {
+        this.ensureChannelStubSync(input.guildId, input.channelId, 0, now);
+      }
+
+      this.client.db
+        .insert(guildInvites)
+        .values({
+          guildId: input.guildId,
+          code: input.code,
+          inviterId: input.inviterId ?? null,
+          channelId: input.channelId ?? null,
+          uses: Math.max(0, Math.floor(input.uses ?? 0)),
+          maxUses: Math.max(0, Math.floor(input.maxUses ?? 0)),
+          temporary: input.temporary ? 1 : 0,
+          deleted: input.deleted ? 1 : 0,
+          createdAt: input.createdAt ?? null,
+          expiresAt: input.expiresAt ?? null,
+          lastUsedAt: input.lastUsedAt ?? null,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [guildInvites.guildId, guildInvites.code],
+          set: {
+            inviterId:
+              input.inviterId !== undefined ? input.inviterId : sql`${guildInvites.inviterId}`,
+            channelId:
+              input.channelId !== undefined ? input.channelId : sql`${guildInvites.channelId}`,
+            uses:
+              input.uses !== undefined
+                ? sql`MAX(${guildInvites.uses}, ${Math.max(0, Math.floor(input.uses))})`
+                : sql`${guildInvites.uses}`,
+            maxUses:
+              input.maxUses !== undefined
+                ? Math.max(0, Math.floor(input.maxUses))
+                : sql`${guildInvites.maxUses}`,
+            temporary:
+              input.temporary !== undefined
+                ? input.temporary
+                  ? 1
+                  : 0
+                : sql`${guildInvites.temporary}`,
+            deleted:
+              input.deleted !== undefined
+                ? input.deleted
+                  ? 1
+                  : 0
+                : sql`${guildInvites.deleted}`,
+            createdAt:
+              input.createdAt !== undefined ? input.createdAt : sql`${guildInvites.createdAt}`,
+            expiresAt:
+              input.expiresAt !== undefined ? input.expiresAt : sql`${guildInvites.expiresAt}`,
+            lastUsedAt:
+              input.lastUsedAt !== undefined && input.lastUsedAt !== null
+                ? sql`MAX(COALESCE(${guildInvites.lastUsedAt}, 0), ${input.lastUsedAt})`
+                : sql`${guildInvites.lastUsedAt}`,
+            updatedAt: now,
+          },
+        })
+        .run();
+    })();
+  }
+
+  async markInviteDeleted(guildId: string, code: string, now: number = Date.now()): Promise<void> {
+    this.client.db
+      .update(guildInvites)
+      .set({ deleted: 1, updatedAt: now })
+      .where(and(eq(guildInvites.guildId, guildId), eq(guildInvites.code, code)))
+      .run();
+  }
+
+  async recordInviteJoin(input: RecordInviteJoinInput): Promise<void> {
+    const now = input.timestamp ?? Date.now();
+    const dayBucket = toDayBucket(now);
+
+    this.client.sqlite.transaction(() => {
+      this.ensureGuildStubSync(input.guildId, now);
+      this.ensureUserStubSync(input.userId, now);
+      if (input.inviterId) {
+        this.ensureUserStubSync(input.inviterId, now);
+      }
+      if (input.channelId) {
+        this.ensureChannelStubSync(input.guildId, input.channelId, 0, now);
+      }
+
+      const existingInvite = this.client.db
+        .select({ uses: guildInvites.uses })
+        .from(guildInvites)
+        .where(
+          and(
+            eq(guildInvites.guildId, input.guildId),
+            eq(guildInvites.code, input.inviteCode),
+          ),
+        )
+        .get();
+
+      const nextUses =
+        input.uses !== undefined
+          ? Math.max(existingInvite?.uses ?? 0, Math.floor(input.uses))
+          : (existingInvite?.uses ?? 0) + 1;
+
+      this.client.db
+        .insert(guildInvites)
+        .values({
+          guildId: input.guildId,
+          code: input.inviteCode,
+          inviterId: input.inviterId ?? null,
+          channelId: input.channelId ?? null,
+          uses: nextUses,
+          maxUses: Math.max(0, Math.floor(input.maxUses ?? 0)),
+          temporary: 0,
+          deleted: 0,
+          createdAt: now,
+          expiresAt: null,
+          lastUsedAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [guildInvites.guildId, guildInvites.code],
+          set: {
+            inviterId:
+              input.inviterId !== undefined ? input.inviterId : sql`${guildInvites.inviterId}`,
+            channelId:
+              input.channelId !== undefined ? input.channelId : sql`${guildInvites.channelId}`,
+            uses: nextUses,
+            maxUses:
+              input.maxUses !== undefined
+                ? Math.max(0, Math.floor(input.maxUses))
+                : sql`${guildInvites.maxUses}`,
+            lastUsedAt: sql`MAX(COALESCE(${guildInvites.lastUsedAt}, 0), ${now})`,
+            updatedAt: now,
+          },
+        })
+        .run();
+
+      this.client.db
+        .insert(inviteJoins)
+        .values({
+          guildId: input.guildId,
+          userId: input.userId,
+          inviteCode: input.inviteCode,
+          inviterId: input.inviterId ?? null,
+          joinedAt: now,
+          dayBucket,
+        })
+        .run();
+    })();
+  }
+
+  async getGuildInviteSummary(
+    guildId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<GuildInviteSummary> {
+    const startDay = getRangeStartDay(range, now);
+    const endDay = toDayBucket(now);
+    const nowMs = now.getTime();
+
+    const inviteRows = this.client.db
+      .select({
+        code: guildInvites.code,
+        guildId: guildInvites.guildId,
+        inviterId: guildInvites.inviterId,
+        inviterUsername: users.username,
+        inviterGlobalName: users.globalName,
+        inviterAvatar: users.avatar,
+        channelId: guildInvites.channelId,
+        channelName: channels.name,
+        uses: guildInvites.uses,
+        maxUses: guildInvites.maxUses,
+        temporary: guildInvites.temporary,
+        deleted: guildInvites.deleted,
+        createdAt: guildInvites.createdAt,
+        expiresAt: guildInvites.expiresAt,
+        lastUsedAt: guildInvites.lastUsedAt,
+      })
+      .from(guildInvites)
+      .leftJoin(users, eq(users.id, guildInvites.inviterId))
+      .leftJoin(channels, eq(channels.id, guildInvites.channelId))
+      .where(eq(guildInvites.guildId, guildId))
+      .all();
+
+    const joinsByCodeRows = this.client.db
+      .select({
+        inviteCode: inviteJoins.inviteCode,
+        joins: sql<number>`COUNT(*)`,
+      })
+      .from(inviteJoins)
+      .where(
+        startDay === null
+          ? eq(inviteJoins.guildId, guildId)
+          : and(
+              eq(inviteJoins.guildId, guildId),
+              gte(inviteJoins.dayBucket, startDay),
+              lte(inviteJoins.dayBucket, endDay),
+            ),
+      )
+      .groupBy(inviteJoins.inviteCode)
+      .all();
+
+    const joinsByCode = new Map(
+      joinsByCodeRows.map((r) => [r.inviteCode, Number(r.joins)]),
+    );
+
+    const isInviteActive = (r: {
+      deleted: number;
+      expiresAt: number | null;
+      maxUses: number;
+      uses: number;
+    }) =>
+      r.deleted === 0 &&
+      (r.expiresAt === null || r.expiresAt > nowMs) &&
+      (r.maxUses === 0 || r.uses < r.maxUses);
+
+    const invites: InviteStatsEntry[] = inviteRows
+      .map((r) => ({
+        code: r.code,
+        guildId: r.guildId,
+        inviterId: r.inviterId,
+        inviterUsername: r.inviterUsername,
+        inviterGlobalName: r.inviterGlobalName,
+        inviterAvatar: r.inviterAvatar,
+        channelId: r.channelId,
+        channelName: r.channelName,
+        uses: r.uses,
+        maxUses: r.maxUses,
+        joinsInRange: joinsByCode.get(r.code) ?? 0,
+        temporary: r.temporary === 1,
+        deleted: r.deleted === 1,
+        createdAt: r.createdAt,
+        expiresAt: r.expiresAt,
+        lastUsedAt: r.lastUsedAt,
+      }))
+      .sort((a, b) => {
+        if (b.joinsInRange !== a.joinsInRange) return b.joinsInRange - a.joinsInRange;
+        if (b.uses !== a.uses) return b.uses - a.uses;
+        return a.code.localeCompare(b.code);
+      });
+
+    const inviterMap = new Map<
+      string,
+      {
+        userId: string;
+        username: string;
+        globalName: string | null;
+        avatar: string | null;
+        joinsInRange: number;
+        totalUses: number;
+        activeCodes: number;
+      }
+    >();
+
+    for (const r of inviteRows) {
+      if (!r.inviterId) continue;
+      const joins = joinsByCode.get(r.code) ?? 0;
+      const existing = inviterMap.get(r.inviterId);
+      const activeInc = isInviteActive(r) ? 1 : 0;
+      if (!existing) {
+        inviterMap.set(r.inviterId, {
+          userId: r.inviterId,
+          username: r.inviterUsername ?? `user_${r.inviterId.slice(-4)}`,
+          globalName: r.inviterGlobalName,
+          avatar: r.inviterAvatar,
+          joinsInRange: joins,
+          totalUses: r.uses,
+          activeCodes: activeInc,
+        });
+      } else {
+        existing.joinsInRange += joins;
+        existing.totalUses += r.uses;
+        existing.activeCodes += activeInc;
+      }
+    }
+
+    const topInviters: TopInviterEntry[] = [...inviterMap.values()]
+      .sort((a, b) => {
+        if (b.joinsInRange !== a.joinsInRange) return b.joinsInRange - a.joinsInRange;
+        if (b.totalUses !== a.totalUses) return b.totalUses - a.totalUses;
+        return a.userId.localeCompare(b.userId);
+      })
+      .map((entry, idx) => ({
+        rank: idx + 1,
+        ...entry,
+      }));
+
+    return {
+      guildId,
+      range,
+      totalJoinsInRange: invites.reduce((sum, i) => sum + i.joinsInRange, 0),
+      totalAllTimeUses: invites.reduce((sum, i) => sum + i.uses, 0),
+      activeCodes: inviteRows.filter(isInviteActive).length,
+      invites,
+      topInviters,
+    };
   }
 }

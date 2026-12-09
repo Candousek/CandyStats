@@ -231,3 +231,50 @@ export const compactionRuns = sqliteTable('compaction_runs', {
   monthlyRowsUpserted: integer('monthly_rows_upserted').notNull(),
   durationMs: integer('duration_ms').notNull(),
 });
+
+export const guildInvites = sqliteTable(
+  'guild_invites',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    inviterId: text('inviter_id').references(() => users.id, { onDelete: 'set null' }),
+    channelId: text('channel_id').references(() => channels.id, { onDelete: 'set null' }),
+    uses: integer('uses').notNull().default(0),
+    maxUses: integer('max_uses').notNull().default(0),
+    temporary: integer('temporary').notNull().default(0),
+    deleted: integer('deleted').notNull().default(0),
+    createdAt: integer('created_at'),
+    expiresAt: integer('expires_at'),
+    lastUsedAt: integer('last_used_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.code] }),
+    index('guild_invites_uses_idx').on(table.guildId, table.uses),
+    index('guild_invites_inviter_idx').on(table.guildId, table.inviterId),
+  ],
+);
+
+export const inviteJoins = sqliteTable(
+  'invite_joins',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    inviteCode: text('invite_code').notNull(),
+    inviterId: text('inviter_id').references(() => users.id, { onDelete: 'set null' }),
+    joinedAt: integer('joined_at').notNull(),
+    dayBucket: text('day_bucket').notNull(),
+  },
+  (table) => [
+    index('invite_joins_guild_day_idx').on(table.guildId, table.dayBucket),
+    index('invite_joins_code_idx').on(table.guildId, table.inviteCode),
+    index('invite_joins_inviter_idx').on(table.guildId, table.inviterId),
+  ],
+);
