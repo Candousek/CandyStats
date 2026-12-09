@@ -14,7 +14,9 @@ import type { DashboardPayload } from '@/lib/rbac';
 import { ActivityChart } from './activity-chart';
 import { ActivityHeatmap } from './activity-heatmap';
 import { ChannelChart } from './channel-chart';
+import { ExportButtons } from './export-buttons';
 import { GuildIcon } from './guild-icon';
+import { InvitesPanel } from './invites-panel';
 import { KpiCard } from './kpi-card';
 import { LeaderboardTable } from './leaderboard-table';
 import { MemberGrowthChart } from './member-growth-chart';
@@ -162,27 +164,65 @@ export function GuildDashboardClient({
               label={dict.dashboard.kpi.messages}
               value={server.overview.totalMessages.toLocaleString('en-US')}
               sub={`${server.overview.avgMessagesPerDay} ${dict.dashboard.kpi.dailyAvg}`}
+              delta={server.deltas?.messages}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.voiceTime}
               value={formatMinutes(server.overview.totalVoiceMinutes)}
               sub={`${formatMinutes(server.overview.avgVoiceMinutesPerDay)} ${dict.dashboard.kpi.dailyAvg}`}
+              delta={server.deltas?.voiceMinutes}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.reactions}
               value={server.overview.totalReactions.toLocaleString('en-US')}
               sub={`${server.overview.totalAttachments.toLocaleString('en-US')} ${dict.dashboard.detail.attachmentsShared.toLowerCase()}`}
+              delta={server.deltas?.reactions}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.activeUsers}
               value={server.overview.activeUsers.toLocaleString('en-US')}
               sub={`${server.overview.totalWords.toLocaleString('en-US')} words`}
+              delta={server.deltas?.activeUsers}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.activeChannels}
               value={server.overview.activeChannels.toLocaleString('en-US')}
+              delta={server.deltas?.activeChannels}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
           </section>
+
+          <div className="row-between">
+            <div className="row-gap">
+              <ExportButtons
+                guildId={payload.guild.id}
+                dataset="activity"
+                range={payload.range}
+                csvLabel={dict.dashboard.export.activityCsv}
+                jsonLabel={dict.dashboard.export.activityJson}
+              />
+              <ExportButtons
+                guildId={payload.guild.id}
+                dataset="channels"
+                range={payload.range}
+                channelType={payload.channelType}
+                csvLabel={dict.dashboard.export.channelsCsv}
+                jsonLabel={dict.dashboard.export.channelsJson}
+              />
+              <ExportButtons
+                guildId={payload.guild.id}
+                dataset="leaderboard"
+                range={payload.range}
+                sortBy={payload.sortBy}
+                csvLabel={dict.dashboard.export.leaderboardCsv}
+                jsonLabel={dict.dashboard.export.leaderboardJson}
+              />
+            </div>
+          </div>
 
           <ActivityChart
             title={dict.dashboard.charts.activityTitle}
@@ -214,6 +254,13 @@ export function GuildDashboardClient({
             dict={dict}
           />
 
+          <InvitesPanel
+            guildId={payload.guild.id}
+            range={payload.range}
+            summary={server.invites}
+            dict={dict}
+          />
+
           <footer
             className="card card-padded row-between muted mono"
             style={{ fontSize: '0.76rem' }}
@@ -240,16 +287,22 @@ export function GuildDashboardClient({
               label={dict.dashboard.kpi.messages}
               value={personal.messageCount.toLocaleString('en-US')}
               sub={`${personal.messageCount > 0 ? (personal.wordCount / personal.messageCount).toFixed(1) : '0.0'} ${dict.dashboard.kpi.wordsAvg}`}
+              delta={payload.personal.deltas?.messages}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.voiceTime}
               value={formatMinutes(personal.voiceMinutes)}
               sub={`${personal.voiceSessionCount} ${dict.dashboard.kpi.sessions}`}
+              delta={payload.personal.deltas?.voiceMinutes}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.reactions}
               value={personal.reactionGivenCount.toLocaleString('en-US')}
               sub={`${personal.attachmentCount.toLocaleString('en-US')} ${dict.dashboard.detail.attachmentsShared.toLowerCase()}`}
+              delta={payload.personal.deltas?.reactions}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.rank}
@@ -262,6 +315,16 @@ export function GuildDashboardClient({
               sub={`${dict.dashboard.kpi.bestStreak} ${personal.longestStreak}d · ${personal.activeDays} ${dict.dashboard.kpi.activeDays}`}
             />
           </section>
+
+          <div className="row-between">
+            <ExportButtons
+              guildId={payload.guild.id}
+              dataset="personal"
+              range={payload.range}
+              csvLabel={dict.dashboard.export.personalCsv}
+              jsonLabel={dict.dashboard.export.personalJson}
+            />
+          </div>
 
           <ActivityChart
             title={dict.dashboard.charts.activityTitle}

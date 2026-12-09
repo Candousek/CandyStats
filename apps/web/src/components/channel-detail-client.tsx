@@ -160,21 +160,29 @@ export function ChannelDetailClient({
               label={dict.dashboard.kpi.messages}
               value={server.details.totalMessages.toLocaleString('en-US')}
               sub={`${server.details.shareOfGuildMessages}% ${dict.dashboard.detail.shareOfServer} · ${server.details.avgMessagesPerDay}${dict.dashboard.kpi.dailyAvg}`}
+              delta={server.deltas?.messages}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.voiceTime}
               value={formatMinutes(server.details.totalVoiceMinutes)}
               sub={`${server.details.shareOfGuildVoice}% ${dict.dashboard.detail.shareOfServer} · ${formatMinutes(server.details.avgVoiceMinutesPerDay)}${dict.dashboard.kpi.dailyAvg}`}
+              delta={server.deltas?.voiceMinutes}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.activeUsers}
               value={server.details.activeUsers.toLocaleString('en-US')}
               sub={`${server.details.totalReactions.toLocaleString('en-US')} / ${server.details.totalAttachments.toLocaleString('en-US')} ${dict.dashboard.kpi.reactionsFiles}`}
+              delta={server.deltas?.activeUsers}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
             <KpiCard
               label={dict.dashboard.kpi.reactions}
               value={server.details.totalReactions.toLocaleString('en-US')}
               sub={`${server.details.totalAttachments.toLocaleString('en-US')} ${dict.dashboard.detail.attachmentsShared.toLowerCase()} · ${server.details.totalMessages > 0 ? (server.details.totalWords / server.details.totalMessages).toFixed(1) : '0.0'} ${dict.dashboard.kpi.wordsAvg}`}
+              delta={server.deltas?.reactions}
+              prevLabel={dict.dashboard.deltas.previousValue}
             />
           </section>
 

@@ -1,10 +1,13 @@
 import type { StatsRepository } from '@candystats/db';
 import type {
   ActivityPoint,
+  ChannelDetailDeltas,
   ChannelDetailStats,
   ChannelRecord,
   ChannelStatsEntry,
   CompactionRunRecord,
+  GuildInviteSummary,
+  GuildOverviewDeltas,
   GuildOverviewStats,
   GuildRecord,
   HeatmapCell,
@@ -14,6 +17,7 @@ import type {
   TimeRange,
   UserChannelStats,
   UserGuildStats,
+  UserStatsDeltas,
 } from '@candystats/shared';
 import type { UserSession } from './session.js';
 
@@ -35,16 +39,19 @@ export interface DashboardPayload {
   channelType: 'all' | 'text' | 'voice';
   personal: {
     stats: UserGuildStats | null;
+    deltas: UserStatsDeltas | null;
     series: ActivityPoint[];
     topChannels: ChannelStatsEntry[];
   };
   server: {
     overview: GuildOverviewStats;
+    deltas: GuildOverviewDeltas | null;
     series: ActivityPoint[];
     heatmap: HeatmapCell[];
     leaderboard: LeaderboardResult;
     channels: ChannelStatsEntry[];
     growth: MemberGrowthPoint[];
+    invites: GuildInviteSummary;
     compactionRuns: CompactionRunRecord[];
   } | null;
 }
@@ -101,8 +108,9 @@ export async function loadDashboardPayload(options: {
     icon: dbGuild.icon ?? sessionGuild.icon,
   };
 
-  const [personalStats, personalSeries, personalChannels] = await Promise.all([
+  const [personalStats, personalDeltas, personalSeries, personalChannels] = await Promise.all([
     repo.getUserGuildStats(guildId, session.user.id, range, now),
+    repo.getUserGuildDeltas(guildId, session.user.id, range, now),
     repo.getUserActivitySeries(guildId, session.user.id, range, now),
     repo.getUserTopChannels(guildId, session.user.id, range, 10, now),
   ]);
@@ -116,6 +124,7 @@ export async function loadDashboardPayload(options: {
       channelType,
       personal: {
         stats: personalStats,
+        deltas: personalDeltas,
         series: personalSeries,
         topChannels: personalChannels,
       },
@@ -123,16 +132,27 @@ export async function loadDashboardPayload(options: {
     };
   }
 
-  const [overview, series, heatmap, leaderboard, channels, growth, compactionRuns] =
-    await Promise.all([
-      repo.getGuildOverview(guildId, range, now),
-      repo.getGuildActivitySeries(guildId, range, now),
-      repo.getGuildHourlyHeatmap(guildId, 30, now),
-      repo.getGuildLeaderboard(guildId, { sortBy, range, limit: 50, now }),
-      repo.getGuildChannelBreakdown(guildId, { range, type: channelType, limit: 20, now }),
-      repo.getMemberGrowthSeries(guildId, range, now),
-      repo.getRecentCompactionRuns(5),
-    ]);
+  const [
+    overview,
+    deltas,
+    series,
+    heatmap,
+    leaderboard,
+    channels,
+    growth,
+    invites,
+    compactionRuns,
+  ] = await Promise.all([
+    repo.getGuildOverview(guildId, range, now),
+    repo.getGuildOverviewDeltas(guildId, range, now),
+    repo.getGuildActivitySeries(guildId, range, now),
+    repo.getGuildHourlyHeatmap(guildId, 30, now),
+    repo.getGuildLeaderboard(guildId, { sortBy, range, limit: 50, now }),
+    repo.getGuildChannelBreakdown(guildId, { range, type: channelType, limit: 20, now }),
+    repo.getMemberGrowthSeries(guildId, range, now),
+    repo.getGuildInviteSummary(guildId, range, now),
+    repo.getRecentCompactionRuns(5),
+  ]);
 
   return {
     role: 'admin',
@@ -142,16 +162,19 @@ export async function loadDashboardPayload(options: {
     channelType,
     personal: {
       stats: personalStats,
+      deltas: personalDeltas,
       series: personalSeries,
       topChannels: personalChannels,
     },
     server: {
       overview,
+      deltas,
       series,
       heatmap,
       leaderboard,
       channels,
       growth,
+      invites,
       compactionRuns,
     },
   };
@@ -162,6 +185,7 @@ export interface UserDetailPayload {
   guild: GuildRecord;
   range: TimeRange;
   userStats: UserGuildStats;
+  deltas: UserStatsDeltas | null;
   series: ActivityPoint[];
   topChannels: ChannelStatsEntry[];
 }
@@ -194,8 +218,9 @@ export async function loadUserDetailPayload(options: {
     throw new AccessError(403, 'You can only view your own statistics on this server.');
   }
 
-  const [userStats, series, topChannels] = await Promise.all([
+  const [userStats, deltas, series, topChannels] = await Promise.all([
     repo.getUserGuildStats(guildId, userId, range, now),
+    repo.getUserGuildDeltas(guildId, userId, range, now),
     repo.getUserActivitySeries(guildId, userId, range, now),
     repo.getUserTopChannels(guildId, userId, range, 15, now),
   ]);
@@ -209,6 +234,7 @@ export async function loadUserDetailPayload(options: {
     guild,
     range,
     userStats,
+    deltas,
     series,
     topChannels,
   };
@@ -226,6 +252,7 @@ export interface ChannelDetailPayload {
   };
   server: {
     details: ChannelDetailStats;
+    deltas: ChannelDetailDeltas | null;
     series: ActivityPoint[];
     heatmap: HeatmapCell[];
     topUsers: LeaderboardResult;
@@ -290,8 +317,9 @@ export async function loadChannelDetailPayload(options: {
     };
   }
 
-  const [details, series, heatmap, topUsers] = await Promise.all([
+  const [details, deltas, series, heatmap, topUsers] = await Promise.all([
     repo.getChannelDetails(guildId, channelId, range, now),
+    repo.getChannelDetailsDeltas(guildId, channelId, range, now),
     repo.getChannelActivitySeries(guildId, channelId, range, now),
     repo.getChannelHourlyHeatmap(guildId, channelId, 30, now),
     repo.getChannelTopUsers(guildId, channelId, { sortBy, range, limit: 50, now }),
@@ -313,6 +341,7 @@ export async function loadChannelDetailPayload(options: {
     },
     server: {
       details,
+      deltas,
       series,
       heatmap,
       topUsers,

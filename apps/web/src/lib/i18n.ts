@@ -129,6 +129,41 @@ export interface WebDictionary {
       voiceChannelBadge: string;
       deletedTag: string;
     };
+    deltas: {
+      vsPrevious: string;
+      previousValue: string;
+    };
+    export: {
+      csv: string;
+      json: string;
+      activityCsv: string;
+      activityJson: string;
+      channelsCsv: string;
+      channelsJson: string;
+      leaderboardCsv: string;
+      leaderboardJson: string;
+      personalCsv: string;
+      personalJson: string;
+    };
+    invites: {
+      title: string;
+      topInvitersTitle: string;
+      joinsInRange: string;
+      allTimeUses: string;
+      activeCodes: string;
+      colCode: string;
+      colInviter: string;
+      colChannel: string;
+      colJoinsRange: string;
+      colTotalUses: string;
+      colStatus: string;
+      colLastUsed: string;
+      statusActive: string;
+      statusExpired: string;
+      statusDeleted: string;
+      empty: string;
+      unknownInviter: string;
+    };
   };
 }
 
@@ -260,6 +295,41 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         voiceChannelBadge: 'Voice',
         deletedTag: 'deleted',
       },
+      deltas: {
+        vsPrevious: 'vs prev period',
+        previousValue: 'Previous period',
+      },
+      export: {
+        csv: 'CSV',
+        json: 'JSON',
+        activityCsv: 'Activity CSV',
+        activityJson: 'Activity JSON',
+        channelsCsv: 'Channels CSV',
+        channelsJson: 'Channels JSON',
+        leaderboardCsv: 'Leaderboard CSV',
+        leaderboardJson: 'Leaderboard JSON',
+        personalCsv: 'My Stats CSV',
+        personalJson: 'My Stats JSON',
+      },
+      invites: {
+        title: 'Invite Tracking',
+        topInvitersTitle: 'Top Inviters',
+        joinsInRange: 'joins in period',
+        allTimeUses: 'total uses',
+        activeCodes: 'active codes',
+        colCode: 'Code',
+        colInviter: 'Inviter',
+        colChannel: 'Target Channel',
+        colJoinsRange: 'Joins',
+        colTotalUses: 'Uses',
+        colStatus: 'Status',
+        colLastUsed: 'Last used',
+        statusActive: 'Active',
+        statusExpired: 'Expired',
+        statusDeleted: 'Deleted',
+        empty: 'No invites tracked for this server yet.',
+        unknownInviter: 'Unknown',
+      },
     },
   },
   cs: {
@@ -388,6 +458,41 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         textChannelBadge: 'Textový',
         voiceChannelBadge: 'Voice',
         deletedTag: 'smazaný',
+      },
+      deltas: {
+        vsPrevious: 'oproti předchozímu',
+        previousValue: 'Předchozí období',
+      },
+      export: {
+        csv: 'CSV',
+        json: 'JSON',
+        activityCsv: 'Aktivita CSV',
+        activityJson: 'Aktivita JSON',
+        channelsCsv: 'Kanály CSV',
+        channelsJson: 'Kanály JSON',
+        leaderboardCsv: 'Žebříček CSV',
+        leaderboardJson: 'Žebříček JSON',
+        personalCsv: 'Moje data CSV',
+        personalJson: 'Moje data JSON',
+      },
+      invites: {
+        title: 'Sledování pozvánek',
+        topInvitersTitle: 'Nejaktivnější zvači',
+        joinsInRange: 'příchodů v období',
+        allTimeUses: 'celkem použití',
+        activeCodes: 'aktivních kódů',
+        colCode: 'Kód',
+        colInviter: 'Vytvořil',
+        colChannel: 'Cílový kanál',
+        colJoinsRange: 'Příchody',
+        colTotalUses: 'Použití',
+        colStatus: 'Stav',
+        colLastUsed: 'Naposledy použito',
+        statusActive: 'Aktivní',
+        statusExpired: 'Expirovaná',
+        statusDeleted: 'Smazaná',
+        empty: 'Pro tento server zatím nejsou sledovány žádné pozvánky.',
+        unknownInviter: 'Neznámý',
       },
     },
   },

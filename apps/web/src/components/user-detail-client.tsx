@@ -98,16 +98,27 @@ export function UserDetailClient({
         </div>
       </div>
 
-      <section className="kpi-grid">
+      <section className="kpi-grid-5">
         <KpiCard
           label={dict.dashboard.kpi.messages}
           value={u.messageCount.toLocaleString('en-US')}
           sub={`${u.messageCount > 0 ? (u.wordCount / u.messageCount).toFixed(1) : '0.0'} ${dict.dashboard.kpi.wordsAvg}`}
+          delta={payload.deltas?.messages}
+          prevLabel={dict.dashboard.deltas.previousValue}
         />
         <KpiCard
           label={dict.dashboard.kpi.voiceTime}
           value={formatMinutes(u.voiceMinutes)}
           sub={`${u.voiceSessionCount} ${dict.dashboard.kpi.sessions}`}
+          delta={payload.deltas?.voiceMinutes}
+          prevLabel={dict.dashboard.deltas.previousValue}
+        />
+        <KpiCard
+          label={dict.dashboard.kpi.reactions}
+          value={u.reactionGivenCount.toLocaleString('en-US')}
+          sub={`${u.attachmentCount.toLocaleString('en-US')} ${dict.dashboard.detail.attachmentsShared.toLowerCase()}`}
+          delta={payload.deltas?.reactions}
+          prevLabel={dict.dashboard.deltas.previousValue}
         />
         <KpiCard
           label={dict.dashboard.kpi.rank}
