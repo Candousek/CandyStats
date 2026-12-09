@@ -15,6 +15,8 @@ import {
   type GuildInviteSummary,
   type GuildOverviewStats,
   type LeaderboardEntry,
+  PRESET_TIME_RANGES,
+  type PresetTimeRange,
   type TimeRange,
   type TopEmojiEntry,
   type UserGuildStats,
@@ -38,12 +40,15 @@ function formatTopEmojisLine(entries: TopEmojiEntry[] | undefined, t: TranslateF
 
 export type TranslateFn = (key: string, params?: TranslationParams) => string;
 
-export const VALID_RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
+export const VALID_RANGES: readonly PresetTimeRange[] = PRESET_TIME_RANGES;
 const NEUTRAL_ACCENT = 0x52525b;
 
-export function parseTimeRange(raw: string | null | undefined, fallback: TimeRange = '30d'): TimeRange {
+export function parseTimeRange(
+  raw: string | null | undefined,
+  fallback: PresetTimeRange = '30d',
+): PresetTimeRange {
   if (raw && (VALID_RANGES as readonly string[]).includes(raw)) {
-    return raw as TimeRange;
+    return raw as PresetTimeRange;
   }
   return fallback;
 }
