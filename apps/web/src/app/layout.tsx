@@ -15,10 +15,18 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-mono',
 });
 
-export const metadata: Metadata = {
-  title: 'CandyStats — Discord Analytics',
-  description: 'Server and member activity statistics for Discord guilds.',
-};
+export function generateMetadata(): Metadata {
+  const iconPath = process.env['NEXT_PUBLIC_LOGO_PATH']?.trim() || '/logo.svg';
+  return {
+    title: 'CandyStats — Discord Analytics',
+    description: 'Server and member activity statistics for Discord guilds.',
+    icons: {
+      icon: iconPath,
+      shortcut: iconPath,
+      apple: iconPath,
+    },
+  };
+}
 
 const themeInitScript = `
 (function() {
