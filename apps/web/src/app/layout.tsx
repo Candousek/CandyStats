@@ -1,0 +1,52 @@
+import type { Metadata } from 'next';
+import { IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
+import './globals.css';
+
+const ibmPlexSans = IBM_Plex_Sans({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
+});
+
+export const metadata: Metadata = {
+  title: 'CandyStats — Discord Analytics',
+  description: 'Server and member activity statistics for Discord guilds.',
+};
+
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem('candystats-theme');
+    var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.setAttribute('content', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {}
+})();
+`;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <meta name="color-scheme" content="dark" />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}
