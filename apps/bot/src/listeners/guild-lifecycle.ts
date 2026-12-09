@@ -1,15 +1,88 @@
 import { Events } from 'discord.js';
 import { Listener, type CandyClient } from '@candousek/candyhandler';
 import { getBotServices } from '../types.js';
-import { toTrackableChannel, toTrackableGuild } from './_adapters.js';
+import {
+  fetchGuildInvitesSafely,
+  toTrackableChannel,
+  toTrackableGuild,
+  toTrackableInvite,
+  toTrackableUser,
+} from './_adapters.js';
+
+export const guildCreateListener = new Listener({
+  name: 'stats_guild_create',
+  event: Events.GuildCreate,
+  run: async (guild) => {
+    const { tracker, inviteTracker, appLogger } = getBotServices(
+      guild.client as unknown as CandyClient,
+    );
+    const trackableGuild = toTrackableGuild(guild);
+    await tracker.syncGuildMetadata(trackableGuild, Date.now(), true);
+
+    for (const channel of guild.channels.cache.values()) {
+      await tracker.handleChannelUpdate(toTrackableChannel(guild.id, channel));
+    }
+
+    const invites = await fetchGuildInvitesSafely(guild, appLogger);
+    if (invites) {
+      await inviteTracker.syncGuildInvites(trackableGuild, invites);
+    }
+  },
+});
+
+export const inviteCreateListener = new Listener({
+  name: 'stats_invite_create',
+  event: Events.InviteCreate,
+  run: async (invite) => {
+    if (!invite.guild) return;
+    const fullGuild =
+      'memberCount' in invite.guild
+        ? invite.guild
+        : invite.client.guilds.cache.get(invite.guild.id);
+    const trackableGuild = fullGuild
+      ? toTrackableGuild(fullGuild)
+      : {
+          id: invite.guild.id,
+          name: invite.guild.name,
+          icon: invite.guild.icon,
+          memberCount: 0,
+          afkChannelId: null,
+        };
+    const { inviteTracker } = getBotServices(invite.client as unknown as CandyClient);
+    await inviteTracker.handleInviteCreate(
+      trackableGuild,
+      toTrackableInvite(invite.guild.id, invite),
+    );
+  },
+});
+
+export const inviteDeleteListener = new Listener({
+  name: 'stats_invite_delete',
+  event: Events.InviteDelete,
+  run: async (invite) => {
+    if (!invite.guild) return;
+    const { inviteTracker } = getBotServices(invite.client as unknown as CandyClient);
+    await inviteTracker.handleInviteDelete(invite.guild.id, invite.code);
+  },
+});
 
 export const guildMemberAddListener = new Listener({
   name: 'stats_guild_member_add',
   event: Events.GuildMemberAdd,
   run: async (member) => {
     if (member.user.bot) return;
-    const { tracker } = getBotServices(member.client as unknown as CandyClient);
-    await tracker.handleMemberJoin(toTrackableGuild(member.guild));
+    const { tracker, inviteTracker, appLogger } = getBotServices(
+      member.client as unknown as CandyClient,
+    );
+    const trackableGuild = toTrackableGuild(member.guild);
+    await tracker.handleMemberJoin(trackableGuild);
+
+    const invites = await fetchGuildInvitesSafely(member.guild, appLogger);
+    await inviteTracker.handleMemberJoin(
+      trackableGuild,
+      toTrackableUser(member.user),
+      invites,
+    );
   },
 });
 

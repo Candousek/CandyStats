@@ -12,6 +12,7 @@ import {
 import type { PaginatorPageState, TranslationParams } from '@candousek/candyhandler';
 import {
   type ChannelStatsEntry,
+  type GuildInviteSummary,
   type GuildOverviewStats,
   type LeaderboardEntry,
   type TimeRange,
@@ -240,6 +241,61 @@ export function renderChannelsView(
     <Container accentColor={NEUTRAL_ACCENT}>
       <TextDisplay>{`### ${title}\n${guildName}`}</TextDisplay>
       <TextDisplay>{body}</TextDisplay>
+    </Container>,
+  );
+}
+
+export function renderInvitesView(
+  guildName: string,
+  summary: GuildInviteSummary,
+  t: TranslateFn,
+): TopLevelComponent[] {
+  const title = t('invites.title', { range: t(`common.rangeLabel.${summary.range}`) });
+  const summaryLine = t('invites.summary', {
+    joins: formatNumber(summary.totalJoinsInRange),
+    uses: formatNumber(summary.totalAllTimeUses),
+    active: formatNumber(summary.activeCodes),
+  });
+
+  const codeRows =
+    summary.invites.length === 0
+      ? t('invites.empty')
+      : `\`\`\`\n${summary.invites
+          .slice(0, 12)
+          .map((inv) => {
+            const code = inv.code.slice(0, 14).padEnd(14);
+            const inviter = (inv.inviterGlobalName ?? inv.inviterUsername ?? t('invites.unknownInviter'))
+              .slice(0, 14)
+              .padEnd(14);
+            const maxLabel = inv.maxUses > 0 ? String(inv.maxUses) : '∞';
+            const rangeJoins = `+${inv.joinsInRange}`.padStart(5);
+            const uses = `${inv.uses}/${maxLabel}`.padStart(8);
+            const flag = inv.deleted ? ' [del]' : '';
+            return `${code}  ${inviter}  ${rangeJoins}  (${uses})${flag}`;
+          })
+          .join('\n')}\n\`\`\``;
+
+  const topInvitersLines =
+    summary.topInviters.length > 0
+      ? summary.topInviters
+          .slice(0, 5)
+          .map(
+            (u) =>
+              `${u.rank}. ${u.globalName ?? u.username} — \`+${u.joinsInRange}\` (${u.totalUses} total)`,
+          )
+          .join('\n')
+      : '';
+
+  return renderComponents(
+    <Container accentColor={NEUTRAL_ACCENT}>
+      <TextDisplay>{`### ${title}\n${guildName}\n\n${summaryLine}`}</TextDisplay>
+      <TextDisplay>{codeRows}</TextDisplay>
+      {topInvitersLines && (
+        <>
+          <Separator spacing={SeparatorSpacingSize.Small} />
+          <TextDisplay>{`**${t('invites.topInviters')}**\n${topInvitersLines}`}</TextDisplay>
+        </>
+      )}
     </Container>,
   );
 }

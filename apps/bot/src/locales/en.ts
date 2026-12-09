@@ -69,4 +69,11 @@ export const enLocale: LocaleDictionary = {
     statusRetention: 'Retention policy',
     statusRetentionValue: '{hourly}d hourly · {daily}d daily · monthly forever',
   },
+  invites: {
+    title: 'Server Invites ({range})',
+    empty: 'No invite codes tracked yet.',
+    summary: 'Joins: {joins} · All-time uses: {uses} · Active codes: {active}',
+    unknownInviter: 'unknown',
+    topInviters: 'Top Inviters',
+  },
 };

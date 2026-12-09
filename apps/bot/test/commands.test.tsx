@@ -21,6 +21,7 @@ import {
 import { Logger } from '@candystats/shared';
 import { channelsCommand } from '../src/commands/channels.js';
 import { helpCommand } from '../src/commands/help.js';
+import { invitesCommand } from '../src/commands/invites.js';
 import { leaderboardCommand } from '../src/commands/leaderboard.js';
 import { serverCommand } from '../src/commands/server.js';
 import { settingsCommand } from '../src/commands/settings.js';
@@ -29,6 +30,7 @@ import { serverRangeComponent } from '../src/components/server-range.js';
 import { statsRangeComponent } from '../src/components/stats-range.js';
 import { csLocale, enLocale } from '../src/locales/index.js';
 import { ActivityTracker } from '../src/services/activity-tracker.js';
+import { InviteTracker } from '../src/services/invite-tracker.js';
 
 describe('Bot Commands & Components', () => {
   let dbClient: SqliteDatabaseClient;
@@ -90,6 +92,7 @@ describe('Bot Commands & Components', () => {
         dbClient,
         stats,
         tracker,
+        inviteTracker: new InviteTracker(stats, new Logger('test', { level: 'silent' })),
         appLogger: new Logger('test', { level: 'silent' }),
       },
     });
@@ -262,5 +265,41 @@ describe('Bot Commands & Components', () => {
     await p;
 
     expect(helpMock.replies.length).toBeGreaterThan(0);
+  });
+
+  it('renders /invites summary and enforces ManageGuild permission', async () => {
+    const client = makeClient();
+    await stats.recordInviteJoin({
+      guildId: 'g1',
+      userId: 'u2',
+      inviteCode: 'candy-inv',
+      inviterId: 'u1',
+      channelId: 'c1',
+      uses: 3,
+      timestamp: Date.now(),
+    });
+
+    const runner = new InhibitorRunner();
+    const denied = createMockCommandContext({
+      client,
+      command: invitesCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+      memberPermissions: [],
+    });
+    expect((await runner.run(denied.ctx, invitesCommand, InhibitorScope.Command)).allowed).toBe(
+      false,
+    );
+
+    const allowed = createMockCommandContext({
+      client,
+      command: invitesCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+      memberPermissions: [PermissionFlagsBits.ManageGuild],
+      args: { range: '30d' },
+    });
+    await invitesCommand.run(allowed.ctx);
+    const serialized = JSON.stringify(allowed.getLastReply());
+    expect(serialized).toContain('candy-inv');
+    expect(serialized).toContain('Server Invites');
   });
 });

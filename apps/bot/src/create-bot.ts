@@ -6,6 +6,7 @@ import { StatsRepository, type SqliteDatabaseClient } from '@candystats/db';
 import { createLogger, type Logger } from '@candystats/shared';
 import { csLocale, enLocale } from './locales/index.js';
 import { ActivityTracker } from './services/activity-tracker.js';
+import { InviteTracker } from './services/invite-tracker.js';
 import { createCandyLogger } from './services/logger-adapter.js';
 import type { BotServices } from './types.js';
 
@@ -26,11 +27,13 @@ export function createBotClient(options: CreateBotClientOptions): CandyClient<Bo
   const appLogger = options.logger ?? createLogger('bot');
   const stats = new StatsRepository(options.dbClient);
   const tracker = new ActivityTracker(stats, appLogger.child('tracker'));
+  const inviteTracker = new InviteTracker(stats, appLogger.child('invites'));
 
   const services: BotServices = {
     dbClient: options.dbClient,
     stats,
     tracker,
+    inviteTracker,
     appLogger,
   };
 
@@ -44,6 +47,7 @@ export function createBotClient(options: CreateBotClientOptions): CandyClient<Bo
       GatewayIntentBits.GuildVoiceStates,
       GatewayIntentBits.GuildMembers,
       GatewayIntentBits.GuildMessageReactions,
+      GatewayIntentBits.GuildInvites,
     ],
     partials: [Partials.Message, Partials.Reaction, Partials.User],
     prefix: options.prefix ?? process.env.BOT_PREFIX ?? '!',

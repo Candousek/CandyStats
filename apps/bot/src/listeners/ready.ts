@@ -1,7 +1,12 @@
 import { Events } from 'discord.js';
 import { Listener, type CandyClient } from '@candousek/candyhandler';
 import { getBotServices } from '../types.js';
-import { toTrackableChannel, toTrackableGuild, toTrackableUser } from './_adapters.js';
+import {
+  fetchGuildInvitesSafely,
+  toTrackableChannel,
+  toTrackableGuild,
+  toTrackableUser,
+} from './_adapters.js';
 
 export const readyListener = new Listener({
   name: 'stats_client_ready',
@@ -9,7 +14,7 @@ export const readyListener = new Listener({
   once: true,
   run: async (discordClient) => {
     const client = discordClient as unknown as CandyClient;
-    const { tracker, appLogger } = getBotServices(client);
+    const { tracker, inviteTracker, appLogger } = getBotServices(client);
 
     appLogger.info('Discord client ready', {
       tag: discordClient.user.tag,
@@ -17,6 +22,7 @@ export const readyListener = new Listener({
     });
 
     for (const guild of discordClient.guilds.cache.values()) {
+      const trackableGuild = toTrackableGuild(guild);
       const activeMembers = [];
       for (const vs of guild.voiceStates.cache.values()) {
         if (!vs.channel || !vs.member) continue;
@@ -29,9 +35,14 @@ export const readyListener = new Listener({
       }
 
       await tracker.reconcileGuildVoiceSessions({
-        guild: toTrackableGuild(guild),
+        guild: trackableGuild,
         activeMembers,
       });
+
+      const invites = await fetchGuildInvitesSafely(guild, appLogger);
+      if (invites) {
+        await inviteTracker.syncGuildInvites(trackableGuild, invites);
+      }
     }
   },
 });

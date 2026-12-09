@@ -8,6 +8,7 @@ import {
 } from '@candystats/db';
 import { Logger } from '@candystats/shared';
 import { ActivityTracker } from '../src/services/activity-tracker.js';
+import { InviteTracker } from '../src/services/invite-tracker.js';
 import { dailyCompactionTask } from '../src/tasks/daily-compaction.js';
 import { voiceFlushTask } from '../src/tasks/voice-flush.js';
 
@@ -15,12 +16,15 @@ describe('Bot Tasks', () => {
   let dbClient: SqliteDatabaseClient;
   let stats: StatsRepository;
   let tracker: ActivityTracker;
+  let inviteTracker: InviteTracker;
 
   beforeEach(() => {
     dbClient = createSqliteClient(':memory:');
     applySqliteMigrations(dbClient);
     stats = new StatsRepository(dbClient);
-    tracker = new ActivityTracker(stats, new Logger('test', { level: 'silent' }));
+    const logger = new Logger('test', { level: 'silent' });
+    tracker = new ActivityTracker(stats, logger);
+    inviteTracker = new InviteTracker(stats, logger);
   });
 
   afterEach(() => {
@@ -41,6 +45,7 @@ describe('Bot Tasks', () => {
         dbClient,
         stats,
         tracker,
+        inviteTracker,
         appLogger: new Logger('test', { level: 'silent' }),
       },
     });
@@ -65,6 +70,7 @@ describe('Bot Tasks', () => {
         dbClient,
         stats,
         tracker,
+        inviteTracker,
         appLogger: new Logger('test', { level: 'silent' }),
       },
     });

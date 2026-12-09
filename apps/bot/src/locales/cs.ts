@@ -69,4 +69,11 @@ export const csLocale: LocaleDictionary = {
     statusRetention: 'Horizont uchování',
     statusRetentionValue: '{hourly}d hodinové · {daily}d denní · měsíční trvale',
   },
+  invites: {
+    title: 'Pozvánky na server ({range})',
+    empty: 'Zatím nejsou sledovány žádné pozvánky.',
+    summary: 'Příchody: {joins} · Celkem použití: {uses} · Aktivní kódy: {active}',
+    unknownInviter: 'neznámý',
+    topInviters: 'Nejaktivnější zvači',
+  },
 };

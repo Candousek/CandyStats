@@ -9,6 +9,7 @@ import { Logger } from '@candystats/shared';
 import { createBotClient } from '../src/create-bot.js';
 import '../src/commands/channels.js';
 import '../src/commands/help.js';
+import '../src/commands/invites.js';
 import '../src/commands/leaderboard.js';
 import '../src/commands/server.js';
 import '../src/commands/settings.js';
@@ -45,6 +46,7 @@ describe('Bot Client & Module Registration', () => {
     expect(Registry.getAllCommands().map((c) => c.name).sort()).toEqual([
       'channels',
       'help',
+      'invites',
       'leaderboard',
       'server',
       'settings',
@@ -58,7 +60,7 @@ describe('Bot Client & Module Registration', () => {
       'daily_compaction',
       'voice_flush',
     ]);
-    expect(Registry.getAllListeners().length).toBeGreaterThanOrEqual(11);
+    expect(Registry.getAllListeners().length).toBeGreaterThanOrEqual(14);
 
     await client.services.stats.upsertGuild({
       id: 'g-cs',
