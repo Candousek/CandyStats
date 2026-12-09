@@ -285,3 +285,62 @@ export const inviteJoins = mysqlTable(
     index('invite_joins_inviter_idx').on(table.guildId, table.inviterId),
   ],
 );
+
+export const guildRoles = mysqlTable(
+  'guild_roles',
+  {
+    id: varchar('id', { length: 32 }).primaryKey(),
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 128 }).notNull(),
+    color: int('color').notNull().default(0),
+    position: int('position').notNull().default(0),
+    managed: int('managed').notNull().default(0),
+    deleted: int('deleted').notNull().default(0),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [index('guild_roles_guild_idx').on(table.guildId)],
+);
+
+export const guildSettings = mysqlTable('guild_settings', {
+  guildId: varchar('guild_id', { length: 32 })
+    .primaryKey()
+    .references(() => guilds.id, { onDelete: 'cascade' }),
+  trackMessages: int('track_messages').notNull().default(1),
+  trackVoice: int('track_voice').notNull().default(1),
+  trackReactions: int('track_reactions').notNull().default(1),
+  trackInvites: int('track_invites').notNull().default(1),
+  ignoreAfkVoice: int('ignore_afk_voice').notNull().default(1),
+  updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+});
+
+export const guildIgnoredChannels = mysqlTable(
+  'guild_ignored_channels',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    channelId: varchar('channel_id', { length: 32 }).notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.channelId] }),
+    index('guild_ignored_channels_guild_idx').on(table.guildId),
+  ],
+);
+
+export const guildIgnoredRoles = mysqlTable(
+  'guild_ignored_roles',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    roleId: varchar('role_id', { length: 32 }).notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.roleId] }),
+    index('guild_ignored_roles_guild_idx').on(table.guildId),
+  ],
+);

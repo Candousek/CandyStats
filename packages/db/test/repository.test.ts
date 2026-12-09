@@ -288,4 +288,61 @@ describe('StatsRepository', () => {
     expect(summary7d.topInviters[0]?.userId).toBe('u1');
     expect(summary7d.topInviters[0]?.joinsInRange).toBe(1);
   });
+
+  it('manages guild roles, channels list, settings, and ignored channels/roles', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Config Guild', locale: 'en' });
+    await repo.upsertChannel({ id: 'c2', guildId: 'g1', name: 'voice-lounge', type: 2 });
+    await repo.upsertChannel({ id: 'c1', guildId: 'g1', name: 'general', type: 0 });
+    await repo.upsertRole({ id: 'r1', guildId: 'g1', name: 'Member', position: 1, color: 0x3b82f6 });
+    await repo.upsertRole({ id: 'r2', guildId: 'g1', name: 'Admin', position: 5, color: 0xef4444 });
+    await repo.upsertRole({ id: 'r3', guildId: 'g1', name: 'Deleted Role', position: 9 });
+    await repo.markRoleDeleted('r3');
+
+    const roles = await repo.getGuildRoles('g1');
+    expect(roles.map((r) => r.id)).toEqual(['r2', 'r1']);
+
+    const channels = await repo.getGuildChannels('g1');
+    expect(channels.map((c) => c.id)).toEqual(['c1', 'c2']);
+
+    const defaults = await repo.getGuildSettings('g1');
+    expect(defaults).toMatchObject({
+      guildId: 'g1',
+      locale: 'en',
+      trackMessages: true,
+      trackVoice: true,
+      trackReactions: true,
+      trackInvites: true,
+      ignoreAfkVoice: true,
+      ignoredChannelIds: [],
+      ignoredRoleIds: [],
+    });
+
+    const updated = await repo.updateGuildSettings('g1', {
+      locale: 'cs',
+      trackReactions: false,
+      ignoreAfkVoice: false,
+      ignoredChannelIds: ['c2', 'c2', ' 999999999999999999 '],
+      ignoredRoleIds: ['r1'],
+    });
+    expect(updated.locale).toBe('cs');
+    expect(updated.trackReactions).toBe(false);
+    expect(updated.trackMessages).toBe(true);
+    expect(updated.ignoreAfkVoice).toBe(false);
+    expect(updated.ignoredChannelIds).toEqual(['999999999999999999', 'c2']);
+    expect(updated.ignoredRoleIds).toEqual(['r1']);
+
+    const reloaded = await repo.getGuildSettings('g1');
+    expect(reloaded.locale).toBe('cs');
+    expect(reloaded.ignoredChannelIds).toEqual(['999999999999999999', 'c2']);
+
+    expect(await repo.addIgnoredChannel('g1', 'c1')).toBe(true);
+    expect(await repo.addIgnoredChannel('g1', 'c1')).toBe(false);
+    expect(await repo.removeIgnoredChannel('g1', 'c1')).toBe(true);
+    expect(await repo.removeIgnoredChannel('g1', 'c1')).toBe(false);
+
+    expect(await repo.addIgnoredRole('g1', 'r2')).toBe(true);
+    expect(await repo.addIgnoredRole('g1', 'r2')).toBe(false);
+    expect(await repo.removeIgnoredRole('g1', 'r2')).toBe(true);
+    expect(await repo.removeIgnoredRole('g1', 'r2')).toBe(false);
+  });
 });

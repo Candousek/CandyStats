@@ -11,8 +11,12 @@ import {
   channels,
   compactionRuns,
   dailyActivity,
+  guildIgnoredChannels,
+  guildIgnoredRoles,
   guildInvites,
   guildMembers,
+  guildRoles,
+  guildSettings,
   guilds,
   hourlyActivity,
   inviteJoins,
@@ -123,6 +127,10 @@ export async function seedDummyData(
   const summary = client.sqlite.transaction((): SeedSummary => {
     if (options.reset) {
       client.db.delete(activeVoiceSessions).run();
+      client.db.delete(guildIgnoredChannels).run();
+      client.db.delete(guildIgnoredRoles).run();
+      client.db.delete(guildSettings).run();
+      client.db.delete(guildRoles).run();
       client.db.delete(inviteJoins).run();
       client.db.delete(guildInvites).run();
       client.db.delete(hourlyActivity).run();
@@ -598,6 +606,70 @@ export async function seedDummyData(
 
       for (let i = 0; i < inviteJoinBatch.length; i += 250) {
         client.db.insert(inviteJoins).values(inviteJoinBatch.slice(i, i + 250)).run();
+      }
+
+      const roleDefs =
+        guildDef.id === SEED_GUILDS[0]!.id
+          ? [
+              { id: '400000000000000101', name: 'Admins', color: 0xef4444, position: 5, managed: false },
+              { id: '400000000000000102', name: 'Moderators', color: 0x3b82f6, position: 4, managed: false },
+              { id: '400000000000000103', name: 'Contributors', color: 0x10b981, position: 3, managed: false },
+              { id: '400000000000000104', name: 'Bots', color: 0x6b7280, position: 2, managed: true },
+              { id: '400000000000000105', name: 'Muted', color: 0xf59e0b, position: 1, managed: false },
+            ]
+          : [
+              { id: '400000000000000201', name: 'Officers', color: 0xef4444, position: 4, managed: false },
+              { id: '400000000000000202', name: 'Squad Leads', color: 0x3b82f6, position: 3, managed: false },
+              { id: '400000000000000203', name: 'VIP', color: 0x10b981, position: 2, managed: false },
+              { id: '400000000000000204', name: 'Bots', color: 0x6b7280, position: 1, managed: true },
+            ];
+
+      for (const role of roleDefs) {
+        client.db
+          .insert(guildRoles)
+          .values({
+            id: role.id,
+            guildId: guildDef.id,
+            name: role.name,
+            color: role.color,
+            position: role.position,
+            managed: role.managed ? 1 : 0,
+            deleted: 0,
+            updatedAt: nowMs,
+          })
+          .run();
+      }
+
+      client.db
+        .insert(guildSettings)
+        .values({
+          guildId: guildDef.id,
+          trackMessages: 1,
+          trackVoice: 1,
+          trackReactions: 1,
+          trackInvites: 1,
+          ignoreAfkVoice: 1,
+          updatedAt: nowMs,
+        })
+        .run();
+
+      if (guildDef.id === SEED_GUILDS[0]!.id) {
+        // Pre-ignore off-topic channel and Bots/Muted roles so demo mode surfaces live exclusions.
+        client.db
+          .insert(guildIgnoredChannels)
+          .values({
+            guildId: guildDef.id,
+            channelId: '300000000000000105',
+            createdAt: nowMs,
+          })
+          .run();
+        client.db
+          .insert(guildIgnoredRoles)
+          .values([
+            { guildId: guildDef.id, roleId: '400000000000000104', createdAt: nowMs },
+            { guildId: guildDef.id, roleId: '400000000000000105', createdAt: nowMs },
+          ])
+          .run();
       }
     }
 

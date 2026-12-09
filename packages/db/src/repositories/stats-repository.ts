@@ -6,10 +6,13 @@ import {
   type ChannelRecord,
   type ChannelStatsEntry,
   type CompactionRunRecord,
+  type GuildChannelOption,
   type GuildInviteSummary,
   type GuildOverviewDeltas,
   type GuildOverviewStats,
   type GuildRecord,
+  type GuildRoleEntry,
+  type GuildSettings,
   type HeatmapCell,
   type InviteStatsEntry,
   type LeaderboardEntry,
@@ -19,6 +22,7 @@ import {
   type MemberGrowthPoint,
   type TimeRange,
   type TopInviterEntry,
+  type UpdateGuildSettingsInput,
   type UserChannelStats,
   type UserGuildStats,
   type UserRecord,
@@ -43,8 +47,12 @@ import {
   channels,
   compactionRuns,
   dailyActivity,
+  guildIgnoredChannels,
+  guildIgnoredRoles,
   guildInvites,
   guildMembers,
+  guildRoles,
+  guildSettings,
   guilds,
   hourlyActivity,
   inviteJoins,
@@ -53,6 +61,17 @@ import {
   monthlyUserStats,
   users,
 } from '../schema/sqlite.js';
+
+export interface UpsertRoleInput {
+  id: string;
+  guildId: string;
+  name: string;
+  color?: number;
+  position?: number;
+  managed?: boolean;
+  deleted?: boolean;
+  updatedAt?: number;
+}
 
 export interface UpsertInviteInput {
   guildId: string;
@@ -3083,5 +3102,277 @@ export class StatsRepository {
       invites,
       topInviters,
     };
+  }
+
+  async upsertRole(input: UpsertRoleInput): Promise<void> {
+    const now = input.updatedAt ?? Date.now();
+    this.client.db
+      .insert(guildRoles)
+      .values({
+        id: input.id,
+        guildId: input.guildId,
+        name: input.name,
+        color: input.color ?? 0,
+        position: input.position ?? 0,
+        managed: input.managed ? 1 : 0,
+        deleted: input.deleted ? 1 : 0,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: guildRoles.id,
+        set: {
+          guildId: input.guildId,
+          name: input.name,
+          color: input.color ?? 0,
+          position: input.position ?? 0,
+          managed: input.managed ? 1 : 0,
+          deleted: input.deleted ? 1 : 0,
+          updatedAt: now,
+        },
+      })
+      .run();
+  }
+
+  async markRoleDeleted(roleId: string, now: number = Date.now()): Promise<void> {
+    this.client.db
+      .update(guildRoles)
+      .set({ deleted: 1, updatedAt: now })
+      .where(eq(guildRoles.id, roleId))
+      .run();
+  }
+
+  async getGuildRoles(guildId: string, includeDeleted = false): Promise<GuildRoleEntry[]> {
+    const rows = this.client.db
+      .select()
+      .from(guildRoles)
+      .where(
+        includeDeleted
+          ? eq(guildRoles.guildId, guildId)
+          : and(eq(guildRoles.guildId, guildId), eq(guildRoles.deleted, 0)),
+      )
+      .orderBy(desc(guildRoles.position), asc(guildRoles.name))
+      .all();
+
+    return rows.map((r) => ({
+      id: r.id,
+      guildId: r.guildId,
+      name: r.name,
+      color: r.color,
+      position: r.position,
+      managed: r.managed === 1,
+      deleted: r.deleted === 1,
+    }));
+  }
+
+  async getGuildChannels(guildId: string, includeDeleted = false): Promise<GuildChannelOption[]> {
+    const rows = this.client.db
+      .select()
+      .from(channels)
+      .where(
+        includeDeleted
+          ? eq(channels.guildId, guildId)
+          : and(eq(channels.guildId, guildId), eq(channels.deleted, 0)),
+      )
+      .orderBy(asc(channels.type), asc(channels.name))
+      .all();
+
+    return rows.map((c) => ({
+      id: c.id,
+      guildId: c.guildId,
+      name: c.name,
+      type: c.type,
+      parentId: c.parentId,
+      deleted: c.deleted === 1,
+    }));
+  }
+
+  async getGuildSettings(guildId: string): Promise<GuildSettings> {
+    const guildRow = this.client.db
+      .select({ locale: guilds.locale, updatedAt: guilds.updatedAt })
+      .from(guilds)
+      .where(eq(guilds.id, guildId))
+      .get();
+    const settingsRow = this.client.db
+      .select()
+      .from(guildSettings)
+      .where(eq(guildSettings.guildId, guildId))
+      .get();
+    const ignoredChRows = this.client.db
+      .select({ channelId: guildIgnoredChannels.channelId })
+      .from(guildIgnoredChannels)
+      .where(eq(guildIgnoredChannels.guildId, guildId))
+      .orderBy(asc(guildIgnoredChannels.channelId))
+      .all();
+    const ignoredRoleRows = this.client.db
+      .select({ roleId: guildIgnoredRoles.roleId })
+      .from(guildIgnoredRoles)
+      .where(eq(guildIgnoredRoles.guildId, guildId))
+      .orderBy(asc(guildIgnoredRoles.roleId))
+      .all();
+
+    return {
+      guildId,
+      locale: guildRow?.locale === 'cs' ? 'cs' : 'en',
+      trackMessages: settingsRow ? settingsRow.trackMessages === 1 : true,
+      trackVoice: settingsRow ? settingsRow.trackVoice === 1 : true,
+      trackReactions: settingsRow ? settingsRow.trackReactions === 1 : true,
+      trackInvites: settingsRow ? settingsRow.trackInvites === 1 : true,
+      ignoreAfkVoice: settingsRow ? settingsRow.ignoreAfkVoice === 1 : true,
+      ignoredChannelIds: ignoredChRows.map((r) => r.channelId),
+      ignoredRoleIds: ignoredRoleRows.map((r) => r.roleId),
+      updatedAt: settingsRow?.updatedAt ?? guildRow?.updatedAt ?? 0,
+    };
+  }
+
+  async updateGuildSettings(
+    guildId: string,
+    input: UpdateGuildSettingsInput,
+    now: number = Date.now(),
+  ): Promise<GuildSettings> {
+    this.client.sqlite.transaction(() => {
+      if (input.locale !== undefined) {
+        this.client.db
+          .update(guilds)
+          .set({ locale: input.locale, updatedAt: now })
+          .where(eq(guilds.id, guildId))
+          .run();
+      }
+
+      const existing = this.client.db
+        .select()
+        .from(guildSettings)
+        .where(eq(guildSettings.guildId, guildId))
+        .get();
+
+      const nextTrackMessages = input.trackMessages ?? (existing ? existing.trackMessages === 1 : true);
+      const nextTrackVoice = input.trackVoice ?? (existing ? existing.trackVoice === 1 : true);
+      const nextTrackReactions = input.trackReactions ?? (existing ? existing.trackReactions === 1 : true);
+      const nextTrackInvites = input.trackInvites ?? (existing ? existing.trackInvites === 1 : true);
+      const nextIgnoreAfkVoice = input.ignoreAfkVoice ?? (existing ? existing.ignoreAfkVoice === 1 : true);
+
+      this.client.db
+        .insert(guildSettings)
+        .values({
+          guildId,
+          trackMessages: nextTrackMessages ? 1 : 0,
+          trackVoice: nextTrackVoice ? 1 : 0,
+          trackReactions: nextTrackReactions ? 1 : 0,
+          trackInvites: nextTrackInvites ? 1 : 0,
+          ignoreAfkVoice: nextIgnoreAfkVoice ? 1 : 0,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: guildSettings.guildId,
+          set: {
+            trackMessages: nextTrackMessages ? 1 : 0,
+            trackVoice: nextTrackVoice ? 1 : 0,
+            trackReactions: nextTrackReactions ? 1 : 0,
+            trackInvites: nextTrackInvites ? 1 : 0,
+            ignoreAfkVoice: nextIgnoreAfkVoice ? 1 : 0,
+            updatedAt: now,
+          },
+        })
+        .run();
+
+      if (input.ignoredChannelIds !== undefined) {
+        const deduped = [...new Set(input.ignoredChannelIds.map((id) => id.trim()).filter(Boolean))];
+        this.client.db
+          .delete(guildIgnoredChannels)
+          .where(eq(guildIgnoredChannels.guildId, guildId))
+          .run();
+        if (deduped.length > 0) {
+          this.client.db
+            .insert(guildIgnoredChannels)
+            .values(deduped.map((channelId) => ({ guildId, channelId, createdAt: now })))
+            .run();
+        }
+      }
+
+      if (input.ignoredRoleIds !== undefined) {
+        const deduped = [...new Set(input.ignoredRoleIds.map((id) => id.trim()).filter(Boolean))];
+        this.client.db
+          .delete(guildIgnoredRoles)
+          .where(eq(guildIgnoredRoles.guildId, guildId))
+          .run();
+        if (deduped.length > 0) {
+          this.client.db
+            .insert(guildIgnoredRoles)
+            .values(deduped.map((roleId) => ({ guildId, roleId, createdAt: now })))
+            .run();
+        }
+      }
+    })();
+
+    return this.getGuildSettings(guildId);
+  }
+
+  async addIgnoredChannel(
+    guildId: string,
+    channelId: string,
+    now: number = Date.now(),
+  ): Promise<boolean> {
+    return this.client.sqlite.transaction(() => {
+      const existing = this.client.db
+        .select({ channelId: guildIgnoredChannels.channelId })
+        .from(guildIgnoredChannels)
+        .where(
+          and(
+            eq(guildIgnoredChannels.guildId, guildId),
+            eq(guildIgnoredChannels.channelId, channelId),
+          ),
+        )
+        .get();
+      if (existing) return false;
+
+      this.client.db
+        .insert(guildIgnoredChannels)
+        .values({ guildId, channelId, createdAt: now })
+        .run();
+      return true;
+    })();
+  }
+
+  async removeIgnoredChannel(guildId: string, channelId: string): Promise<boolean> {
+    const res = this.client.db
+      .delete(guildIgnoredChannels)
+      .where(
+        and(
+          eq(guildIgnoredChannels.guildId, guildId),
+          eq(guildIgnoredChannels.channelId, channelId),
+        ),
+      )
+      .run();
+    return res.changes > 0;
+  }
+
+  async addIgnoredRole(
+    guildId: string,
+    roleId: string,
+    now: number = Date.now(),
+  ): Promise<boolean> {
+    return this.client.sqlite.transaction(() => {
+      const existing = this.client.db
+        .select({ roleId: guildIgnoredRoles.roleId })
+        .from(guildIgnoredRoles)
+        .where(
+          and(eq(guildIgnoredRoles.guildId, guildId), eq(guildIgnoredRoles.roleId, roleId)),
+        )
+        .get();
+      if (existing) return false;
+
+      this.client.db
+        .insert(guildIgnoredRoles)
+        .values({ guildId, roleId, createdAt: now })
+        .run();
+      return true;
+    })();
+  }
+
+  async removeIgnoredRole(guildId: string, roleId: string): Promise<boolean> {
+    const res = this.client.db
+      .delete(guildIgnoredRoles)
+      .where(and(eq(guildIgnoredRoles.guildId, guildId), eq(guildIgnoredRoles.roleId, roleId)))
+      .run();
+    return res.changes > 0;
   }
 }

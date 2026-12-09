@@ -247,3 +247,46 @@ export interface GuildInviteSummary {
   invites: InviteStatsEntry[];
   topInviters: TopInviterEntry[];
 }
+
+export interface GuildRoleEntry {
+  id: string;
+  guildId: string;
+  name: string;
+  color: number;
+  position: number;
+  managed: boolean;
+  deleted: boolean;
+}
+
+export interface GuildChannelOption {
+  id: string;
+  guildId: string;
+  name: string;
+  type: number;
+  parentId: string | null;
+  deleted: boolean;
+}
+
+export interface GuildSettings {
+  guildId: string;
+  locale: Locale;
+  trackMessages: boolean;
+  trackVoice: boolean;
+  trackReactions: boolean;
+  trackInvites: boolean;
+  ignoreAfkVoice: boolean;
+  ignoredChannelIds: string[];
+  ignoredRoleIds: string[];
+  updatedAt: number;
+}
+
+export interface UpdateGuildSettingsInput {
+  locale?: Locale;
+  trackMessages?: boolean;
+  trackVoice?: boolean;
+  trackReactions?: boolean;
+  trackInvites?: boolean;
+  ignoreAfkVoice?: boolean;
+  ignoredChannelIds?: string[];
+  ignoredRoleIds?: string[];
+}

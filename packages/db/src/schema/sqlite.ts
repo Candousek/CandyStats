@@ -278,3 +278,62 @@ export const inviteJoins = sqliteTable(
     index('invite_joins_inviter_idx').on(table.guildId, table.inviterId),
   ],
 );
+
+export const guildRoles = sqliteTable(
+  'guild_roles',
+  {
+    id: text('id').primaryKey(),
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    color: integer('color').notNull().default(0),
+    position: integer('position').notNull().default(0),
+    managed: integer('managed').notNull().default(0),
+    deleted: integer('deleted').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [index('guild_roles_guild_idx').on(table.guildId)],
+);
+
+export const guildSettings = sqliteTable('guild_settings', {
+  guildId: text('guild_id')
+    .primaryKey()
+    .references(() => guilds.id, { onDelete: 'cascade' }),
+  trackMessages: integer('track_messages').notNull().default(1),
+  trackVoice: integer('track_voice').notNull().default(1),
+  trackReactions: integer('track_reactions').notNull().default(1),
+  trackInvites: integer('track_invites').notNull().default(1),
+  ignoreAfkVoice: integer('ignore_afk_voice').notNull().default(1),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const guildIgnoredChannels = sqliteTable(
+  'guild_ignored_channels',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    channelId: text('channel_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.channelId] }),
+    index('guild_ignored_channels_guild_idx').on(table.guildId),
+  ],
+);
+
+export const guildIgnoredRoles = sqliteTable(
+  'guild_ignored_roles',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    roleId: text('role_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.roleId] }),
+    index('guild_ignored_roles_guild_idx').on(table.guildId),
+  ],
+);
