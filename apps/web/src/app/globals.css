@@ -460,3 +460,75 @@ select {
   border-color: var(--border-strong);
   background: var(--surface-subtle);
 }
+
+/* Settings & Checklists */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.83rem;
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"],
+.checklist-item input[type="checkbox"] {
+  accent-color: var(--accent-msg);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.checklist-box {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-subtle);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.checklist-item:last-child {
+  border-bottom: none;
+}
+
+.checklist-item:hover {
+  background: var(--row-hover);
+}
+
+.checklist-item[data-checked="true"] {
+  background: color-mix(in srgb, var(--accent-msg) 10%, transparent);
+}
+
+.role-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  color: var(--accent-danger);
+}

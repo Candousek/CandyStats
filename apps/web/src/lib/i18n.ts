@@ -35,6 +35,7 @@ export interface WebDictionary {
     backToServers: string;
     tabServer: string;
     tabPersonal: string;
+    tabSettings: string;
     memberNotice: string;
     noPersonalStats: string;
     ranges: {
@@ -164,6 +165,40 @@ export interface WebDictionary {
       empty: string;
       unknownInviter: string;
     };
+    settings: {
+      title: string;
+      subtitle: string;
+      botLocaleLabel: string;
+      botLocaleHint: string;
+      localeEn: string;
+      localeCs: string;
+      trackingSection: string;
+      trackMessages: string;
+      trackVoice: string;
+      trackReactions: string;
+      trackInvites: string;
+      ignoreAfkVoice: string;
+      ignoredChannelsTitle: string;
+      ignoredChannelsHint: string;
+      ignoredRolesTitle: string;
+      ignoredRolesHint: string;
+      searchChannelsPlaceholder: string;
+      searchRolesPlaceholder: string;
+      noChannelsMatch: string;
+      noRolesMatch: string;
+      customChannelIdPlaceholder: string;
+      customRoleIdPlaceholder: string;
+      addCustomId: string;
+      customIdsLabel: string;
+      remove: string;
+      managedTag: string;
+      saveButton: string;
+      savingButton: string;
+      resetButton: string;
+      savedNotice: string;
+      errorNotice: string;
+      unsavedNotice: string;
+    };
   };
 }
 
@@ -201,6 +236,7 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       backToServers: 'All servers',
       tabServer: 'Server Overview',
       tabPersonal: 'My Stats',
+      tabSettings: 'Settings',
       memberNotice: 'Member view — only your personal statistics on this server are shown.',
       noPersonalStats: 'No activity recorded for your account in this server yet.',
       ranges: {
@@ -330,6 +366,40 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         empty: 'No invites tracked for this server yet.',
         unknownInviter: 'Unknown',
       },
+      settings: {
+        title: 'Server Tracking Settings',
+        subtitle: 'Configure tracked events, bot language, and channel/role exclusions.',
+        botLocaleLabel: 'Bot command language',
+        botLocaleHint: 'Default language used by Discord bot responses on this server.',
+        localeEn: 'English (en)',
+        localeCs: 'Čeština (cs)',
+        trackingSection: 'Tracking modules',
+        trackMessages: 'Track messages, words & attachments',
+        trackVoice: 'Track voice channel minutes & sessions',
+        trackReactions: 'Track reactions given',
+        trackInvites: 'Track invite codes & joins',
+        ignoreAfkVoice: 'Ignore server AFK voice channel',
+        ignoredChannelsTitle: 'Ignored Channels',
+        ignoredChannelsHint: 'Messages, reactions, and voice sessions in selected channels are not recorded.',
+        ignoredRolesTitle: 'Ignored Roles',
+        ignoredRolesHint: 'Members holding any selected role are excluded from tracking (e.g. Bots, Muted).',
+        searchChannelsPlaceholder: 'Filter channels...',
+        searchRolesPlaceholder: 'Filter roles...',
+        noChannelsMatch: 'No channels match your filter.',
+        noRolesMatch: 'No roles match your filter.',
+        customChannelIdPlaceholder: 'Custom or category ID...',
+        customRoleIdPlaceholder: 'Custom role ID...',
+        addCustomId: 'Add ID',
+        customIdsLabel: 'Unlisted IDs',
+        remove: 'Remove',
+        managedTag: 'managed',
+        saveButton: 'Save Settings',
+        savingButton: 'Saving...',
+        resetButton: 'Reset',
+        savedNotice: 'Settings saved.',
+        errorNotice: 'Failed to save settings.',
+        unsavedNotice: 'Unsaved changes',
+      },
     },
   },
   cs: {
@@ -365,6 +435,7 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       backToServers: 'Všechny servery',
       tabServer: 'Přehled serveru',
       tabPersonal: 'Moje statistiky',
+      tabSettings: 'Nastavení',
       memberNotice: 'Členský režim — vidíš pouze své vlastní statistiky na tomto serveru.',
       noPersonalStats: 'Pro tvůj účet zatím na tomto serveru nejsou zaznamenaná data.',
       ranges: {
@@ -493,6 +564,40 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         statusDeleted: 'Smazaná',
         empty: 'Pro tento server zatím nejsou sledovány žádné pozvánky.',
         unknownInviter: 'Neznámý',
+      },
+      settings: {
+        title: 'Nastavení sledování serveru',
+        subtitle: 'Konfigurace sledovaných událostí, jazyka bota a výjimek kanálů či rolí.',
+        botLocaleLabel: 'Jazyk příkazů bota',
+        botLocaleHint: 'Výchozí jazyk odpovědí Discord bota na tomto serveru.',
+        localeEn: 'English (en)',
+        localeCs: 'Čeština (cs)',
+        trackingSection: 'Sledované moduly',
+        trackMessages: 'Sledovat zprávy, slova a přílohy',
+        trackVoice: 'Sledovat minuty a relace ve voice kanálech',
+        trackReactions: 'Sledovat udělené reakce',
+        trackInvites: 'Sledovat invite kódy a příchody',
+        ignoreAfkVoice: 'Ignorovat AFK voice kanál serveru',
+        ignoredChannelsTitle: 'Ignorované kanály',
+        ignoredChannelsHint: 'Zprávy, reakce a voice relace ve vybraných kanálech se nebudou ukládat.',
+        ignoredRolesTitle: 'Ignorované role',
+        ignoredRolesHint: 'Členové s vybranou rolí jsou vyřazeni ze sledování (např. Bots, Muted).',
+        searchChannelsPlaceholder: 'Filtrovat kanály...',
+        searchRolesPlaceholder: 'Filtrovat role...',
+        noChannelsMatch: 'Žádný kanál neodpovídá filtru.',
+        noRolesMatch: 'Žádná role neodpovídá filtru.',
+        customChannelIdPlaceholder: 'ID kanálu nebo kategorie...',
+        customRoleIdPlaceholder: 'Vlastní ID role...',
+        addCustomId: 'Přidat ID',
+        customIdsLabel: 'Neznámá ID',
+        remove: 'Odebrat',
+        managedTag: 'bot',
+        saveButton: 'Uložit nastavení',
+        savingButton: 'Ukládám...',
+        resetButton: 'Vrátit změny',
+        savedNotice: 'Nastavení uloženo.',
+        errorNotice: 'Uložení nastavení selhalo.',
+        unsavedNotice: 'Neuložené změny',
       },
     },
   },

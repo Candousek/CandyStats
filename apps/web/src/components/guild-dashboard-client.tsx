@@ -20,6 +20,7 @@ import { InvitesPanel } from './invites-panel';
 import { KpiCard } from './kpi-card';
 import { LeaderboardTable } from './leaderboard-table';
 import { MemberGrowthChart } from './member-growth-chart';
+import { SettingsPanel } from './settings-panel';
 
 const RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
 
@@ -33,7 +34,7 @@ export function GuildDashboardClient({
   dict: WebDictionary;
 }) {
   const [payload, setPayload] = useState<DashboardPayload>(initialPayload);
-  const [tab, setTab] = useState<'server' | 'personal'>(
+  const [tab, setTab] = useState<'server' | 'personal' | 'settings'>(
     initialPayload.role === 'admin' ? 'server' : 'personal',
   );
   const [loading, setLoading] = useState(false);
@@ -128,23 +129,37 @@ export function GuildDashboardClient({
               >
                 {dict.dashboard.tabPersonal}
               </button>
+              {payload.settingsPayload && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'settings'}
+                  className="segmented-item"
+                  data-active={activeTab === 'settings'}
+                  onClick={() => setTab('settings')}
+                >
+                  {dict.dashboard.tabSettings}
+                </button>
+              )}
             </div>
           )}
 
-          <div className="segmented" role="group" aria-label="Time range">
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                className="segmented-item mono"
-                data-active={payload.range === r}
-                disabled={loading}
-                onClick={() => refreshStats({ range: r })}
-              >
-                {dict.dashboard.ranges[r]}
-              </button>
-            ))}
-          </div>
+          {activeTab !== 'settings' && (
+            <div className="segmented" role="group" aria-label="Time range">
+              {RANGES.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className="segmented-item mono"
+                  data-active={payload.range === r}
+                  disabled={loading}
+                  onClick={() => refreshStats({ range: r })}
+                >
+                  {dict.dashboard.ranges[r]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -157,7 +172,20 @@ export function GuildDashboardClient({
         </div>
       )}
 
-      {activeTab === 'server' && server ? (
+      {activeTab === 'settings' && payload.role === 'admin' && payload.settingsPayload ? (
+        <SettingsPanel
+          guildId={payload.guild.id}
+          initialData={payload.settingsPayload}
+          dict={dict}
+          onSaved={(updated) =>
+            setPayload((prev) => ({
+              ...prev,
+              guild: { ...prev.guild, locale: updated.settings.locale },
+              settingsPayload: updated,
+            }))
+          }
+        />
+      ) : activeTab === 'server' && server ? (
         <div className="stack-lg">
           <section className="kpi-grid-5">
             <KpiCard

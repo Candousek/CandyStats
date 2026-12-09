@@ -6,15 +6,19 @@ import type {
   ChannelRecord,
   ChannelStatsEntry,
   CompactionRunRecord,
+  GuildChannelOption,
   GuildInviteSummary,
   GuildOverviewDeltas,
   GuildOverviewStats,
   GuildRecord,
+  GuildRoleEntry,
+  GuildSettings,
   HeatmapCell,
   LeaderboardResult,
   LeaderboardSortBy,
   MemberGrowthPoint,
   TimeRange,
+  UpdateGuildSettingsInput,
   UserChannelStats,
   UserGuildStats,
   UserStatsDeltas,
@@ -23,12 +27,18 @@ import type { UserSession } from './session.js';
 
 export class AccessError extends Error {
   constructor(
-    public readonly statusCode: 401 | 403 | 404,
+    public readonly statusCode: 400 | 401 | 403 | 404,
     message: string,
   ) {
     super(message);
     this.name = 'AccessError';
   }
+}
+
+export interface GuildSettingsPayload {
+  settings: GuildSettings;
+  channels: GuildChannelOption[];
+  roles: GuildRoleEntry[];
 }
 
 export interface DashboardPayload {
@@ -54,6 +64,7 @@ export interface DashboardPayload {
     invites: GuildInviteSummary;
     compactionRuns: CompactionRunRecord[];
   } | null;
+  settingsPayload: GuildSettingsPayload | null;
 }
 
 const VALID_RANGES = new Set<TimeRange>(['7d', '30d', '90d', '1y', 'all']);
@@ -129,6 +140,7 @@ export async function loadDashboardPayload(options: {
         topChannels: personalChannels,
       },
       server: null,
+      settingsPayload: null,
     };
   }
 
@@ -142,6 +154,9 @@ export async function loadDashboardPayload(options: {
     growth,
     invites,
     compactionRuns,
+    guildSettings,
+    guildChannels,
+    guildRoles,
   ] = await Promise.all([
     repo.getGuildOverview(guildId, range, now),
     repo.getGuildOverviewDeltas(guildId, range, now),
@@ -152,6 +167,9 @@ export async function loadDashboardPayload(options: {
     repo.getMemberGrowthSeries(guildId, range, now),
     repo.getGuildInviteSummary(guildId, range, now),
     repo.getRecentCompactionRuns(5),
+    repo.getGuildSettings(guildId),
+    repo.getGuildChannels(guildId),
+    repo.getGuildRoles(guildId),
   ]);
 
   return {
@@ -176,6 +194,11 @@ export async function loadDashboardPayload(options: {
       growth,
       invites,
       compactionRuns,
+    },
+    settingsPayload: {
+      settings: guildSettings,
+      channels: guildChannels,
+      roles: guildRoles,
     },
   };
 }
@@ -347,4 +370,127 @@ export async function loadChannelDetailPayload(options: {
       topUsers,
     },
   };
+}
+
+const SNOWFLAKE_RE = /^\d{5,32}$/;
+
+function validateSnowflakeList(raw: unknown, field: string): string[] {
+  if (!Array.isArray(raw)) {
+    throw new AccessError(400, `${field} must be an array of Discord IDs.`);
+  }
+  if (raw.length > 200) {
+    throw new AccessError(400, `${field} cannot exceed 200 entries.`);
+  }
+  const normalized: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      throw new AccessError(400, `${field} entries must be strings.`);
+    }
+    const trimmed = item.trim();
+    if (!SNOWFLAKE_RE.test(trimmed)) {
+      throw new AccessError(400, `Invalid Discord ID in ${field}: "${trimmed}".`);
+    }
+    if (!normalized.includes(trimmed)) {
+      normalized.push(trimmed);
+    }
+  }
+  return normalized;
+}
+
+export function validateGuildSettingsPatch(raw: unknown): UpdateGuildSettingsInput {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new AccessError(400, 'Settings payload must be a JSON object.');
+  }
+
+  const obj = raw as Record<string, unknown>;
+  const patch: UpdateGuildSettingsInput = {};
+
+  if (obj.locale !== undefined) {
+    if (obj.locale !== 'en' && obj.locale !== 'cs') {
+      throw new AccessError(400, 'locale must be "en" or "cs".');
+    }
+    patch.locale = obj.locale;
+  }
+
+  const boolFields = [
+    'trackMessages',
+    'trackVoice',
+    'trackReactions',
+    'trackInvites',
+    'ignoreAfkVoice',
+  ] as const;
+
+  for (const key of boolFields) {
+    if (obj[key] !== undefined) {
+      if (typeof obj[key] !== 'boolean') {
+        throw new AccessError(400, `${key} must be a boolean.`);
+      }
+      patch[key] = obj[key];
+    }
+  }
+
+  if (obj.ignoredChannelIds !== undefined) {
+    patch.ignoredChannelIds = validateSnowflakeList(obj.ignoredChannelIds, 'ignoredChannelIds');
+  }
+
+  if (obj.ignoredRoleIds !== undefined) {
+    patch.ignoredRoleIds = validateSnowflakeList(obj.ignoredRoleIds, 'ignoredRoleIds');
+  }
+
+  return patch;
+}
+
+export async function loadGuildSettingsPayload(options: {
+  repo: StatsRepository;
+  session: UserSession;
+  guildId: string;
+}): Promise<GuildSettingsPayload> {
+  const { repo, session, guildId } = options;
+
+  const sessionGuild = session.guilds.find((g) => g.id === guildId);
+  if (!sessionGuild || !sessionGuild.isAdmin) {
+    throw new AccessError(403, 'Only server administrators can manage server settings.');
+  }
+
+  const dbGuild = await repo.getGuildById(guildId);
+  if (!dbGuild) {
+    throw new AccessError(404, 'This server is not tracked by CandyStats.');
+  }
+
+  const [settings, channels, roles] = await Promise.all([
+    repo.getGuildSettings(guildId),
+    repo.getGuildChannels(guildId),
+    repo.getGuildRoles(guildId),
+  ]);
+
+  return { settings, channels, roles };
+}
+
+export async function saveGuildSettingsPayload(options: {
+  repo: StatsRepository;
+  session: UserSession;
+  guildId: string;
+  input: unknown;
+  now?: number;
+}): Promise<GuildSettingsPayload> {
+  const { repo, session, guildId, input, now } = options;
+
+  const sessionGuild = session.guilds.find((g) => g.id === guildId);
+  if (!sessionGuild || !sessionGuild.isAdmin) {
+    throw new AccessError(403, 'Only server administrators can manage server settings.');
+  }
+
+  const dbGuild = await repo.getGuildById(guildId);
+  if (!dbGuild) {
+    throw new AccessError(404, 'This server is not tracked by CandyStats.');
+  }
+
+  const patch = validateGuildSettingsPatch(input);
+  const settings = await repo.updateGuildSettings(guildId, patch, now);
+  const [channels, roles] = await Promise.all([
+    repo.getGuildChannels(guildId),
+    repo.getGuildRoles(guildId),
+  ]);
+
+  return { settings, channels, roles };
 }
