@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME } from '@/lib/session';
+import { SESSION_COOKIE_NAME, destroyServerSession } from '@/lib/session';
 
 export const runtime = 'nodejs';
 
-function clearAndRedirect(req: NextRequest) {
+async function revokeRequestSession(req: NextRequest): Promise<void> {
+  const raw = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  if (!raw) return;
+  try {
+    await destroyServerSession(raw);
+  } catch {
+    // Clearing the browser cookie still completes sign-out.
+  }
+}
+
+async function clearAndRedirect(req: NextRequest) {
+  await revokeRequestSession(req);
   const res = NextResponse.redirect(new URL('/', req.url));
   res.cookies.delete(SESSION_COOKIE_NAME);
   return res;
@@ -13,7 +24,8 @@ export async function GET(req: NextRequest) {
   return clearAndRedirect(req);
 }
 
-export async function POST() {
+export async function POST(req: NextRequest) {
+  await revokeRequestSession(req);
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(SESSION_COOKIE_NAME);
   return res;

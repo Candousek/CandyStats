@@ -2,6 +2,7 @@ import {
   bigint,
   index,
   int,
+  mediumtext,
   mysqlTable,
   primaryKey,
   varchar,
@@ -401,3 +402,18 @@ export const guildBlocklist = mysqlTable('guild_blocklist', {
   blockedBy: varchar('blocked_by', { length: 32 }).notNull(),
   blockedAt: bigint('blocked_at', { mode: 'number' }).notNull(),
 });
+
+export const webSessions = mysqlTable(
+  'web_sessions',
+  {
+    id: varchar('id', { length: 64 }).primaryKey(),
+    userId: varchar('user_id', { length: 32 }).notNull(),
+    payload: mediumtext('payload').notNull(),
+    expiresAt: bigint('expires_at', { mode: 'number' }).notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    index('web_sessions_user_idx').on(table.userId),
+    index('web_sessions_expires_idx').on(table.expiresAt),
+  ],
+);

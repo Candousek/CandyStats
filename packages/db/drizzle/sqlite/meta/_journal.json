@@ -36,6 +36,13 @@
       "when": 1796819054760,
       "tag": "0004_salty_gravity",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796822494660,
+      "tag": "0005_real_lizard",
+      "breakpoints": true
     }
   ]
 }

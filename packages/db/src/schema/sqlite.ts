@@ -394,3 +394,18 @@ export const guildBlocklist = sqliteTable('guild_blocklist', {
   blockedBy: text('blocked_by').notNull(),
   blockedAt: integer('blocked_at').notNull(),
 });
+
+export const webSessions = sqliteTable(
+  'web_sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    payload: text('payload').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('web_sessions_user_idx').on(table.userId),
+    index('web_sessions_expires_idx').on(table.expiresAt),
+  ],
+);

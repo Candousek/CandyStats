@@ -58,7 +58,9 @@ export function LoginPanel({
         >
           {errorCode === 'oauth_unconfigured'
             ? dict.login.oauthUnconfigured
-            : dict.login.errorGeneric}
+            : errorCode === 'invalid_state'
+              ? dict.login.errorInvalidState
+              : dict.login.errorGeneric}
         </div>
       )}
 

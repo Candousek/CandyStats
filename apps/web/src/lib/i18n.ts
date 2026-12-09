@@ -21,6 +21,7 @@ export interface WebDictionary {
     demoHeading: string;
     demoAdmin: string;
     demoMember: string;
+    errorInvalidState: string;
     errorGeneric: string;
   };
   servers: {
@@ -285,6 +286,8 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       demoHeading: 'Local Testing',
       demoAdmin: 'Demo as Admin',
       demoMember: 'Demo as Member',
+      errorInvalidState:
+        'Login session state expired or host mismatched. Open the app on the same URL as DISCORD_REDIRECT_URI (e.g. localhost vs 127.0.0.1) and try again.',
       errorGeneric: 'Authentication failed. Please try again.',
     },
     servers: {
@@ -547,6 +550,8 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       demoHeading: 'Lokální testování',
       demoAdmin: 'Demo jako Admin',
       demoMember: 'Demo jako Člen',
+      errorInvalidState:
+        'Stav přihlášení vypršel nebo nesedí adresa serveru. Otevři dashboard na stejné adrese jako DISCORD_REDIRECT_URI (např. localhost vs 127.0.0.1) a zkus to znovu.',
       errorGeneric: 'Přihlášení se nezdařilo. Zkus to prosím znovu.',
     },
     servers: {

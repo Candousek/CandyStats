@@ -1,11 +1,14 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { StatsRepository } from '@candystats/db';
 import { cookies } from 'next/headers';
+import { getStatsRepository } from './db.js';
 
 export const SESSION_COOKIE_NAME = 'candystats_session';
 export const OAUTH_STATE_COOKIE_NAME = 'candystats_oauth_state';
 export const LOCALE_COOKIE_NAME = 'candystats_locale';
 
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+const SESSION_ID_PATTERN = /^[a-f0-9_-]{16,128}$/i;
 
 export interface SessionUser {
   id: string;
@@ -109,10 +112,116 @@ export function verifySession(
   }
 }
 
+export function signSessionId(
+  sessionId: string,
+  secret: string = getSessionSecret(),
+): string {
+  const sig = createHmac('sha256', secret)
+    .update(`sid:${sessionId}`)
+    .digest('base64url');
+  return `sid.${sessionId}.${sig}`;
+}
+
+export function verifySessionId(
+  token: string | undefined | null,
+  secret: string = getSessionSecret(),
+): string | null {
+  if (!token || !token.startsWith('sid.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  const [, sessionId, providedSig] = parts;
+  if (!sessionId || !providedSig || !SESSION_ID_PATTERN.test(sessionId)) {
+    return null;
+  }
+
+  const expectedSig = createHmac('sha256', secret)
+    .update(`sid:${sessionId}`)
+    .digest();
+  let actualSig: Buffer;
+  try {
+    actualSig = decodeBase64Url(providedSig);
+  } catch {
+    return null;
+  }
+
+  if (actualSig.length !== expectedSig.length) return null;
+  if (!timingSafeEqual(actualSig, expectedSig)) return null;
+  return sessionId;
+}
+
+export async function createServerSessionToken(
+  payload: Omit<UserSession, 'exp'> & { exp?: number },
+  repo?: StatsRepository,
+  options?: { secret?: string; nowSeconds?: number },
+): Promise<string> {
+  const store = repo ?? getStatsRepository();
+  const nowSeconds = options?.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const exp = payload.exp ?? nowSeconds + SESSION_TTL_SECONDS;
+  const full: UserSession = {
+    user: payload.user,
+    guilds: payload.guilds,
+    isDemo: payload.isDemo,
+    exp,
+  };
+
+  const sessionId = randomBytes(24).toString('hex');
+  await store.createWebSession({
+    id: sessionId,
+    userId: full.user.id,
+    payload: JSON.stringify(full),
+    expiresAt: exp * 1000,
+    createdAt: nowSeconds * 1000,
+  });
+
+  return signSessionId(sessionId, options?.secret);
+}
+
+export async function resolveServerSession(
+  rawToken: string | undefined | null,
+  repo?: StatsRepository,
+  options?: { secret?: string; nowSeconds?: number },
+): Promise<UserSession | null> {
+  if (!rawToken) return null;
+  const nowSeconds = options?.nowSeconds ?? Math.floor(Date.now() / 1000);
+
+  if (rawToken.startsWith('sid.')) {
+    const sessionId = verifySessionId(rawToken, options?.secret);
+    if (!sessionId) return null;
+
+    const store = repo ?? getStatsRepository();
+    const row = await store.getWebSession(sessionId, nowSeconds * 1000);
+    if (!row) return null;
+
+    try {
+      const parsed = JSON.parse(row.payload) as UserSession;
+      if (!parsed || !parsed.user?.id || !Array.isArray(parsed.guilds)) return null;
+      if (typeof parsed.exp !== 'number' || parsed.exp <= nowSeconds) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  return verifySession(rawToken, options?.secret, nowSeconds);
+}
+
+export async function destroyServerSession(
+  rawToken: string | undefined | null,
+  repo?: StatsRepository,
+  secret: string = getSessionSecret(),
+): Promise<void> {
+  if (!rawToken || !rawToken.startsWith('sid.')) return;
+  const sessionId = verifySessionId(rawToken, secret);
+  if (!sessionId) return;
+  const store = repo ?? getStatsRepository();
+  await store.deleteWebSession(sessionId);
+}
+
 export async function getServerSession(): Promise<UserSession | null> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return verifySession(raw);
+  return resolveServerSession(raw);
 }
 
 export function getConfiguredBotOwnerIds(): string[] {

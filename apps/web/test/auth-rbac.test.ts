@@ -19,9 +19,13 @@ import {
 } from '@/lib/rbac';
 import {
   type UserSession,
+  createServerSessionToken,
+  destroyServerSession,
   hasAdminPermission,
+  resolveServerSession,
   signSession,
   verifySession,
+  verifySessionId,
 } from '@/lib/session';
 
 describe('Web Auth & RBAC', () => {
@@ -74,6 +78,85 @@ describe('Web Auth & RBAC', () => {
 
     // Expired token fails
     expect(verifySession(token, secret, 1000 + 60 * 60 * 24 * 8)).toBeNull();
+  });
+
+  it('stores 120-guild OAuth sessions in DB with tiny cookies and supports invalidation', async () => {
+    const secret = 'test-secret-with-enough-length-32chars';
+    const manyGuilds = Array.from({ length: 120 }, (_, idx) => ({
+      id: `900000000000000${String(idx).padStart(3, '0')}`,
+      name: `Very Active Discord Community Server #${idx}`,
+      icon: 'a_1234567890abcdef1234567890abcdef',
+      owner: idx % 10 === 0,
+      permissions: '2147483647',
+      isAdmin: idx % 10 === 0,
+    }));
+
+    const basePayload = {
+      user: {
+        id: '999999999999999999',
+        username: 'multiguild_user',
+        globalName: 'Multi Guild User',
+        avatar: 'avatarhash',
+      },
+      guilds: manyGuilds,
+      isDemo: false,
+    };
+
+    // Confirm stateless cookie would exceed the 4096-byte HTTP cookie limit
+    const statelessToken = signSession(basePayload, secret, 1000);
+    expect(statelessToken.length).toBeGreaterThan(4096);
+
+    // DB-backed session reference stays tiny (< 200 bytes) while preserving all 120 guilds
+    const cookieToken = await createServerSessionToken(basePayload, repo, {
+      secret,
+      nowSeconds: 1000,
+    });
+    expect(cookieToken.startsWith('sid.')).toBe(true);
+    expect(cookieToken.length).toBeLessThan(200);
+
+    const resolved = await resolveServerSession(cookieToken, repo, {
+      secret,
+      nowSeconds: 1100,
+    });
+    expect(resolved?.user.id).toBe('999999999999999999');
+    expect(resolved?.guilds).toHaveLength(120);
+    expect(resolved?.guilds[119]?.id).toBe('900000000000000119');
+
+    // Tampered signature, unknown session ID, and expired sessions are rejected
+    const [, sid, sig] = cookieToken.split('.');
+    expect(verifySessionId(`sid.${sid}.tampered-${sig}`, secret)).toBeNull();
+    expect(
+      await resolveServerSession(`sid.${sid}.tampered-${sig}`, repo, {
+        secret,
+        nowSeconds: 1100,
+      }),
+    ).toBeNull();
+
+    const unknownToken = cookieToken.replace(sid!, 'f'.repeat(sid!.length));
+    expect(
+      await resolveServerSession(unknownToken, repo, { secret, nowSeconds: 1100 }),
+    ).toBeNull();
+
+    expect(
+      await resolveServerSession(cookieToken, repo, {
+        secret,
+        nowSeconds: 1000 + 60 * 60 * 24 * 8,
+      }),
+    ).toBeNull();
+
+    // Fresh session deleted via destroyServerSession (logout) is no longer accepted
+    const logoutToken = await createServerSessionToken(basePayload, repo, {
+      secret,
+      nowSeconds: 2000,
+    });
+    expect(
+      await resolveServerSession(logoutToken, repo, { secret, nowSeconds: 2100 }),
+    ).not.toBeNull();
+
+    await destroyServerSession(logoutToken, repo, secret);
+    expect(
+      await resolveServerSession(logoutToken, repo, { secret, nowSeconds: 2100 }),
+    ).toBeNull();
   });
 
   it('evaluates Discord admin & ManageGuild permission bits accurately', () => {

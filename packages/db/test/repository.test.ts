@@ -499,4 +499,71 @@ describe('StatsRepository', () => {
     await repo.setGuildBotPresent('g1', true, now.getTime());
     expect((await repo.listGuilds()).map((g) => g.id)).toEqual(['g1', 'g2']);
   });
+
+  it('stores, reads, expires, and prunes web sessions with large payloads without user FK', async () => {
+    const baseMs = new Date('2026-12-09T12:00:00.000Z').getTime();
+    const guildsPayload = Array.from({ length: 120 }, (_, idx) => ({
+      id: `guild-${idx}`,
+      name: `Community Server #${idx}`,
+      icon: 'abc123iconhash',
+      owner: idx % 5 === 0,
+      permissions: '2147483647',
+      isAdmin: idx % 5 === 0,
+    }));
+    const largePayload = JSON.stringify({
+      user: { id: 'oauth-only-user', username: 'oauthuser', globalName: 'OAuth User', avatar: null },
+      guilds: guildsPayload,
+      isDemo: false,
+      exp: Math.floor((baseMs + 60_000) / 1000),
+    });
+
+    await repo.createWebSession({
+      id: 'sess-expired',
+      userId: 'oauth-only-user',
+      payload: '{}',
+      expiresAt: baseMs - 1000,
+      createdAt: baseMs - 10_000,
+    });
+
+    await repo.createWebSession({
+      id: 'sess-active',
+      userId: 'oauth-only-user',
+      payload: largePayload,
+      expiresAt: baseMs + 60_000,
+      createdAt: baseMs,
+    });
+
+    // Opportunistic prune removes already expired rows on create
+    expect(await repo.getWebSession('sess-expired', baseMs)).toBeNull();
+
+    const loaded = await repo.getWebSession('sess-active', baseMs + 1000);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.userId).toBe('oauth-only-user');
+    expect(JSON.parse(loaded!.payload).guilds).toHaveLength(120);
+
+    // Reading after expiry returns null and removes the row
+    expect(await repo.getWebSession('sess-active', baseMs + 60_000)).toBeNull();
+
+    await repo.createWebSession({
+      id: 'sess-prune-1',
+      userId: 'u-prune',
+      payload: '{}',
+      expiresAt: baseMs + 5000,
+      createdAt: baseMs,
+    });
+    await repo.createWebSession({
+      id: 'sess-keep-1',
+      userId: 'u-keep',
+      payload: '{}',
+      expiresAt: baseMs + 50_000,
+      createdAt: baseMs,
+    });
+
+    const pruned = await repo.pruneExpiredWebSessions(baseMs + 5000);
+    expect(pruned).toBe(1);
+    expect(await repo.getWebSession('sess-keep-1', baseMs + 5000)).not.toBeNull();
+
+    await repo.deleteWebSession('sess-keep-1');
+    expect(await repo.getWebSession('sess-keep-1', baseMs + 5000)).toBeNull();
+  });
 });

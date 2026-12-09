@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStatsRepository } from '@/lib/db';
 import { buildDemoSession, isDemoModeEnabled } from '@/lib/discord-oauth';
-import { SESSION_COOKIE_NAME, signSession } from '@/lib/session';
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  createServerSessionToken,
+} from '@/lib/session';
 
 export const runtime = 'nodejs';
 
@@ -20,7 +24,7 @@ export async function POST(req: NextRequest) {
 
   const repo = getStatsRepository();
   const sessionData = await buildDemoSession(persona, repo);
-  const token = signSession(sessionData);
+  const token = await createServerSessionToken(sessionData, repo);
 
   const isHttps =
     req.nextUrl.protocol === 'https:' ||
@@ -32,7 +36,7 @@ export async function POST(req: NextRequest) {
     sameSite: 'lax',
     secure: isHttps,
     path: '/',
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_TTL_SECONDS,
   });
   return res;
 }

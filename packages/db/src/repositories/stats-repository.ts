@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from 'drizzle-orm';
 import {
   type ActivityPoint,
   type AdminGuildEntry,
@@ -66,7 +66,16 @@ import {
   monthlyGuildStats,
   monthlyUserStats,
   users,
+  webSessions,
 } from '../schema/sqlite.js';
+
+export interface WebSessionRecord {
+  id: string;
+  userId: string;
+  payload: string;
+  expiresAt: number;
+  createdAt: number;
+}
 
 export interface UpsertRoleInput {
   id: string;
@@ -3822,5 +3831,70 @@ export class StatsRepository {
         if (b.memberCount !== a.memberCount) return b.memberCount - a.memberCount;
         return a.name.localeCompare(b.name);
       });
+  }
+
+  async createWebSession(input: {
+    id: string;
+    userId: string;
+    payload: string;
+    expiresAt: number;
+    createdAt?: number;
+  }): Promise<void> {
+    const createdAt = input.createdAt ?? Date.now();
+    this.client.db
+      .insert(webSessions)
+      .values({
+        id: input.id,
+        userId: input.userId,
+        payload: input.payload,
+        expiresAt: input.expiresAt,
+        createdAt,
+      })
+      .onConflictDoUpdate({
+        target: webSessions.id,
+        set: {
+          userId: input.userId,
+          payload: input.payload,
+          expiresAt: input.expiresAt,
+          createdAt,
+        },
+      })
+      .run();
+
+    this.client.db
+      .delete(webSessions)
+      .where(lt(webSessions.expiresAt, createdAt))
+      .run();
+  }
+
+  async getWebSession(
+    id: string,
+    nowMs: number = Date.now(),
+  ): Promise<WebSessionRecord | null> {
+    const row = this.client.db
+      .select()
+      .from(webSessions)
+      .where(eq(webSessions.id, id))
+      .get();
+
+    if (!row) return null;
+    if (row.expiresAt <= nowMs) {
+      this.client.db.delete(webSessions).where(eq(webSessions.id, id)).run();
+      return null;
+    }
+
+    return row;
+  }
+
+  async deleteWebSession(id: string): Promise<void> {
+    this.client.db.delete(webSessions).where(eq(webSessions.id, id)).run();
+  }
+
+  async pruneExpiredWebSessions(nowMs: number = Date.now()): Promise<number> {
+    const res = this.client.db
+      .delete(webSessions)
+      .where(lte(webSessions.expiresAt, nowMs))
+      .run();
+    return Number(res.changes ?? 0);
   }
 }
