@@ -1,5 +1,5 @@
 import type { StatsRepository } from '@candystats/db';
-import type { GuildSettings, Logger } from '@candystats/shared';
+import type { EmojiInput, GuildSettings, Logger } from '@candystats/shared';
 
 export interface TrackableGuildInfo {
   id: string;
@@ -49,6 +49,7 @@ export interface TrackableReaction {
   user: TrackableUserInfo;
   channel: TrackableChannelInfo;
   roleIds?: string[];
+  emoji?: EmojiInput;
 }
 
 export interface TrackableVoiceState {
@@ -225,6 +226,7 @@ export class ActivityTracker {
       guildId: reaction.guild.id,
       userId: reaction.user.id,
       channelId: reaction.channel.id,
+      emoji: reaction.emoji,
       timestamp: now,
     });
   }

@@ -16,9 +16,25 @@ import {
   type GuildOverviewStats,
   type LeaderboardEntry,
   type TimeRange,
+  type TopEmojiEntry,
   type UserGuildStats,
   formatMinutes,
 } from '@candystats/shared';
+
+function formatDiscordEmoji(entry: TopEmojiEntry): string {
+  if (entry.emojiId) {
+    return `<${entry.animated ? 'a' : ''}:${entry.emojiName}:${entry.emojiId}>`;
+  }
+  return entry.emojiName;
+}
+
+function formatTopEmojisLine(entries: TopEmojiEntry[] | undefined, t: TranslateFn): string {
+  if (!entries || entries.length === 0) return t('common.noData');
+  return entries
+    .slice(0, 5)
+    .map((e) => `${formatDiscordEmoji(e)} \`${formatNumber(e.count)}\``)
+    .join(' · ');
+}
 
 export type TranslateFn = (key: string, params?: TranslationParams) => string;
 
@@ -46,6 +62,7 @@ export function renderUserStatsView(
   stats: UserGuildStats,
   t: TranslateFn,
   range: TimeRange,
+  topEmojis?: TopEmojiEntry[],
 ): TopLevelComponent[] {
   const displayName = stats.globalName ? `${stats.globalName} (@${stats.username})` : `@${stats.username}`;
   const avgWords =
@@ -83,6 +100,9 @@ export function renderUserStatsView(
     })}`,
     `**${t('stats.topTextChannel')}:** ${topText}`,
     `**${t('stats.topVoiceChannel')}:** ${topVoice}`,
+    ...(topEmojis && topEmojis.length > 0
+      ? [`**${t('stats.topEmojis')}:** ${formatTopEmojisLine(topEmojis, t)}`]
+      : []),
   ];
 
   return renderComponents(
@@ -111,6 +131,7 @@ export function renderServerOverviewView(
   topVoice: ChannelStatsEntry[],
   t: TranslateFn,
   range: TimeRange,
+  topEmojis?: TopEmojiEntry[],
 ): TopLevelComponent[] {
   const formatTopText =
     topText.length > 0
@@ -154,6 +175,9 @@ export function renderServerOverviewView(
       <Separator spacing={SeparatorSpacingSize.Small} />
       <TextDisplay>{`**${t('server.topText')}**\n${formatTopText}`}</TextDisplay>
       <TextDisplay>{`**${t('server.topVoice')}**\n${formatTopVoice}`}</TextDisplay>
+      {topEmojis && topEmojis.length > 0 && (
+        <TextDisplay>{`**${t('server.topEmojis')}:** ${formatTopEmojisLine(topEmojis, t)}`}</TextDisplay>
+      )}
       <Separator spacing={SeparatorSpacingSize.Small} />
       <ActionRow>
         {VALID_RANGES.map((r) => (

@@ -51,14 +51,17 @@ export const statsCommand = new Command({
       isBot: target.bot,
     });
 
-    const userStats = await stats.getUserGuildStats(guildId, target.id, range);
+    const [userStats, topEmojis] = await Promise.all([
+      stats.getUserGuildStats(guildId, target.id, range),
+      stats.getUserTopEmojis(guildId, target.id, range, 5),
+    ]);
     if (!userStats) {
       await ctx.info(ctx.t('stats.notFound', { user: target.username }));
       return;
     }
 
     await ctx.reply({
-      components: renderUserStatsView(userStats, (k, p) => ctx.t(k, p), range),
+      components: renderUserStatsView(userStats, (k, p) => ctx.t(k, p), range, topEmojis),
     });
   },
 });

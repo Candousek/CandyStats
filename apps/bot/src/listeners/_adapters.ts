@@ -9,7 +9,7 @@ import {
   type User,
   type VoiceBasedChannel,
 } from 'discord.js';
-import type { Logger } from '@candystats/shared';
+import type { EmojiInput, Logger } from '@candystats/shared';
 import type {
   TrackableChannelInfo,
   TrackableGuildInfo,
@@ -73,6 +73,22 @@ export function extractMemberRoleIds(member: GuildMember | null | undefined): st
     }
   }
   return ids;
+}
+
+export function toTrackableEmoji(emoji: {
+  id: string | null;
+  name: string | null;
+  animated?: boolean | null;
+}): EmojiInput | undefined {
+  const name = emoji.name?.trim() || (emoji.id ? 'emoji' : '');
+  if (!name) return undefined;
+  const emojiKey = emoji.id ?? name;
+  return {
+    emojiKey,
+    emojiName: name,
+    emojiId: emoji.id ?? null,
+    animated: Boolean(emoji.animated),
+  };
 }
 
 export function toTrackableInvite(guildId: string, invite: Invite): TrackableInvite {

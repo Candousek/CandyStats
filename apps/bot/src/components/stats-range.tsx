@@ -17,14 +17,17 @@ export const statsRangeComponent = new Component({
     if (!userId) return;
 
     const { stats } = getBotServices(ctx.client);
-    const userStats = await stats.getUserGuildStats(guildId, userId, range);
+    const [userStats, topEmojis] = await Promise.all([
+      stats.getUserGuildStats(guildId, userId, range),
+      stats.getUserTopEmojis(guildId, userId, range, 5),
+    ]);
     if (!userStats) {
       await ctx.info(ctx.t('stats.notFound', { user: userId }), { ephemeral: true });
       return;
     }
 
     await ctx.update({
-      components: renderUserStatsView(userStats, (k, p) => ctx.t(k, p), range),
+      components: renderUserStatsView(userStats, (k, p) => ctx.t(k, p), range, topEmojis),
     });
   },
 });

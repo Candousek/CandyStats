@@ -4,6 +4,7 @@ import { getBotServices } from '../types.js';
 import {
   extractMemberRoleIds,
   toTrackableChannel,
+  toTrackableEmoji,
   toTrackableGuild,
   toTrackableUser,
 } from './_adapters.js';
@@ -40,6 +41,7 @@ export const reactionAddListener = new Listener({
       user: toTrackableUser(resolvedUser),
       channel: toTrackableChannel(message.guild.id, message.channel),
       roleIds: extractMemberRoleIds(member),
+      emoji: toTrackableEmoji(reaction.emoji),
     });
   },
 });

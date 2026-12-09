@@ -327,4 +327,45 @@ describe('ActivityTracker', () => {
     expect(finalStats?.messageCount).toBe(1);
     expect(finalStats?.voiceMinutes).toBe(6);
   });
+
+  it('tracks Unicode and custom reaction emojis while respecting ignored channels', async () => {
+    const t0 = new Date('2026-12-09T12:00:00.000Z').getTime();
+    await repo.upsertGuild({ id: 'g1', name: 'Test Server' });
+    await repo.updateGuildSettings('g1', { ignoredChannelIds: ['vc1'] });
+    tracker.invalidateGuildSettings('g1');
+
+    await tracker.handleReactionAdd(
+      {
+        guild,
+        user: human,
+        channel: textChannel,
+        emoji: { emojiKey: '🔥', emojiName: '🔥', emojiId: null, animated: false },
+      },
+      t0,
+    );
+    await tracker.handleReactionAdd(
+      {
+        guild,
+        user: human,
+        channel: textChannel,
+        emoji: { emojiKey: '888', emojiName: 'candy_love', emojiId: '888', animated: true },
+      },
+      t0,
+    );
+    // Ignored channel should not record emoji
+    await tracker.handleReactionAdd(
+      {
+        guild,
+        user: human,
+        channel: voiceA,
+        emoji: { emojiKey: '🔥', emojiName: '🔥', emojiId: null, animated: false },
+      },
+      t0,
+    );
+
+    const top = await repo.getGuildTopEmojis('g1', '7d', 10, new Date(t0));
+    expect(top).toHaveLength(2);
+    expect(top.find((e) => e.emojiKey === '🔥')?.count).toBe(1);
+    expect(top.find((e) => e.emojiKey === '888')?.animated).toBe(true);
+  });
 });

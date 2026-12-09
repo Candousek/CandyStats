@@ -31,6 +31,7 @@ export const csLocale: LocaleDictionary = {
     rankUnranked: 'Bez pořadí',
     topTextChannel: 'Nejaktivnější textový kanál',
     topVoiceChannel: 'Nejaktivnější voice kanál',
+    topEmojis: 'Nejčastější emoji',
     sessions: 'Voice relace',
   },
   server: {
@@ -45,6 +46,7 @@ export const csLocale: LocaleDictionary = {
     wordsReactionsValue: '{words} slov · {attachments} příloh · {reactions} reakcí',
     topText: 'Nejaktivnější textové kanály',
     topVoice: 'Nejaktivnější voice kanály',
+    topEmojis: 'Nejčastější emoji',
   },
   leaderboard: {
     titleMessages: 'Žebříček — Zprávy ({range})',

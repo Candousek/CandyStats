@@ -36,10 +36,11 @@ export const serverCommand = new Command({
     const range = parseTimeRange(ctx.args.getString('range'), '30d');
     const { stats } = getBotServices(ctx.client);
 
-    const [overview, topText, topVoice] = await Promise.all([
+    const [overview, topText, topVoice, topEmojis] = await Promise.all([
       stats.getGuildOverview(guild.id, range),
       stats.getGuildChannelBreakdown(guild.id, { range, type: 'text', limit: 3 }),
       stats.getGuildChannelBreakdown(guild.id, { range, type: 'voice', limit: 3 }),
+      stats.getGuildTopEmojis(guild.id, range, 5),
     ]);
 
     await ctx.reply({
@@ -50,6 +51,7 @@ export const serverCommand = new Command({
         topVoice,
         (k, p) => ctx.t(k, p),
         range,
+        topEmojis,
       ),
     });
   },

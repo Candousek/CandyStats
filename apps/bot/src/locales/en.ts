@@ -31,6 +31,7 @@ export const enLocale: LocaleDictionary = {
     rankUnranked: 'Unranked',
     topTextChannel: 'Top text channel',
     topVoiceChannel: 'Top voice channel',
+    topEmojis: 'Top emojis',
     sessions: 'Voice sessions',
   },
   server: {
@@ -45,6 +46,7 @@ export const enLocale: LocaleDictionary = {
     wordsReactionsValue: '{words} words · {attachments} files · {reactions} reactions',
     topText: 'Top Text Channels',
     topVoice: 'Top Voice Channels',
+    topEmojis: 'Top emojis',
   },
   leaderboard: {
     titleMessages: 'Leaderboard — Messages ({range})',
