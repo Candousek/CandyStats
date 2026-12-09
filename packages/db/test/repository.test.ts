@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  StatsRepository,
+  applySqliteMigrations,
+  createSqliteClient,
+  type SqliteDatabaseClient,
+} from '@candystats/db';
+
+describe('StatsRepository', () => {
+  let client: SqliteDatabaseClient;
+  let repo: StatsRepository;
+  const now = new Date('2026-12-09T12:00:00.000Z');
+
+  beforeEach(() => {
+    client = createSqliteClient(':memory:');
+    applySqliteMigrations(client);
+    repo = new StatsRepository(client);
+  });
+
+  afterEach(() => {
+    client.close();
+  });
+
+  it('records messages, reactions, and updates streaks accurately', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Test Guild', memberCount: 25 });
+    await repo.upsertUser({ id: 'u1', username: 'alice', globalName: 'Alice' });
+    await repo.upsertChannel({ id: 'c1', guildId: 'g1', name: 'general', type: 0 });
+    await repo.upsertChannel({ id: 'c2', guildId: 'g1', name: 'dev', type: 0 });
+
+    // Day 1 & Day 2 consecutive, then gap, then Day 5 (today)
+    await repo.recordMessage({
+      guildId: 'g1',
+      userId: 'u1',
+      channelId: 'c1',
+      wordCount: 5,
+      attachmentCount: 1,
+      timestamp: new Date('2026-12-05T10:00:00.000Z').getTime(),
+    });
+    await repo.recordMessage({
+      guildId: 'g1',
+      userId: 'u1',
+      channelId: 'c1',
+      wordCount: 3,
+      timestamp: new Date('2026-12-06T11:00:00.000Z').getTime(),
+    });
+    // Gap on Dec 7, then Dec 8 + Dec 9
+    await repo.recordMessage({
+      guildId: 'g1',
+      userId: 'u1',
+      channelId: 'c2',
+      wordCount: 4,
+      timestamp: new Date('2026-12-08T09:00:00.000Z').getTime(),
+    });
+    await repo.recordMessage({
+      guildId: 'g1',
+      userId: 'u1',
+      channelId: 'c1',
+      wordCount: 8,
+      timestamp: new Date('2026-12-09T09:00:00.000Z').getTime(),
+    });
+    await repo.recordReaction({
+      guildId: 'g1',
+      userId: 'u1',
+      channelId: 'c1',
+      timestamp: new Date('2026-12-09T09:05:00.000Z').getTime(),
+    });
+
+    const userStats = await repo.getUserGuildStats('g1', 'u1', '30d', now);
+    expect(userStats).not.toBeNull();
+    expect(userStats?.messageCount).toBe(4);
+    expect(userStats?.wordCount).toBe(20);
+    expect(userStats?.attachmentCount).toBe(1);
+    expect(userStats?.reactionGivenCount).toBe(1);
+    expect(userStats?.activeDays).toBe(4);
+    expect(userStats?.currentStreak).toBe(2);
+    expect(userStats?.longestStreak).toBe(2);
+    expect(userStats?.favoriteTextChannel?.channelId).toBe('c1');
+    expect(userStats?.messageRank).toBe(1);
+
+    const overview = await repo.getGuildOverview('g1', '7d', now);
+    expect(overview.totalMessages).toBe(4);
+    expect(overview.totalWords).toBe(20);
+    expect(overview.totalReactions).toBe(1);
+    expect(overview.activeUsers).toBe(1);
+    expect(overview.activeChannels).toBe(2);
+  });
+
+  it('tracks voice sessions without losing sub-minute remainders on flush', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Voice Guild', memberCount: 10 });
+    await repo.upsertUser({ id: 'u1', username: 'bob' });
+    await repo.upsertChannel({ id: 'vc1', guildId: 'g1', name: 'Lounge', type: 2 });
+
+    const joinAt = new Date('2026-12-09T10:00:00.000Z').getTime();
+    await repo.startVoiceSession({ guildId: 'g1', userId: 'u1', channelId: 'vc1', joinedAt: joinAt });
+
+    // Flush at 2m 45s -> 2 whole minutes flushed, 45s remainder preserved
+    const firstFlush = await repo.flushVoiceSession('g1', 'u1', joinAt + 165_000);
+    expect(firstFlush).toBe(2);
+
+    // End at 4m 10s total -> 2m 10s since lastFlushedAt -> 2 whole minutes flushed -> total 4m
+    const endFlush = await repo.endVoiceSession('g1', 'u1', joinAt + 250_000);
+    expect(endFlush).toBe(2);
+
+    const sessionAfter = await repo.getActiveVoiceSession('g1', 'u1');
+    expect(sessionAfter).toBeNull();
+
+    const userStats = await repo.getUserGuildStats('g1', 'u1', '7d', now);
+    expect(userStats?.voiceMinutes).toBe(4);
+    expect(userStats?.voiceSessionCount).toBe(1);
+    expect(userStats?.favoriteVoiceChannel?.channelId).toBe('vc1');
+  });
+
+  it('builds leaderboards, channel breakdowns, heatmaps, and member growth', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Community', memberCount: 50 });
+    await repo.upsertUser({ id: 'u1', username: 'u1' });
+    await repo.upsertUser({ id: 'u2', username: 'u2' });
+    await repo.upsertChannel({ id: 't1', guildId: 'g1', name: 'general', type: 0 });
+    await repo.upsertChannel({ id: 'v1', guildId: 'g1', name: 'voice-1', type: 2 });
+
+    const ts = new Date('2026-12-09T18:30:00.000Z').getTime();
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 't1', wordCount: 5, timestamp: ts });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 't1', wordCount: 5, timestamp: ts });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u2', channelId: 't1', wordCount: 3, timestamp: ts });
+
+    await repo.recordVoiceMinutes({ guildId: 'g1', userId: 'u2', channelId: 'v1', minutes: 45, timestamp: ts });
+    await repo.recordVoiceMinutes({ guildId: 'g1', userId: 'u1', channelId: 'v1', minutes: 10, timestamp: ts });
+
+    await repo.recordMemberEvent({ guildId: 'g1', type: 'join', timestamp: ts });
+    await repo.recordMemberEvent({ guildId: 'g1', type: 'join', timestamp: ts });
+    await repo.recordMemberEvent({ guildId: 'g1', type: 'leave', timestamp: ts });
+
+    const msgBoard = await repo.getGuildLeaderboard('g1', { sortBy: 'messages', range: '7d', now });
+    expect(msgBoard.totalCount).toBe(2);
+    expect(msgBoard.entries[0]?.userId).toBe('u1');
+    expect(msgBoard.entries[1]?.userId).toBe('u2');
+
+    const voiceBoard = await repo.getGuildLeaderboard('g1', { sortBy: 'voice', range: '7d', now });
+    expect(voiceBoard.entries[0]?.userId).toBe('u2');
+    expect(voiceBoard.entries[0]?.voiceMinutes).toBe(45);
+
+    const channels = await repo.getGuildChannelBreakdown('g1', { range: '7d', type: 'text', now });
+    expect(channels).toHaveLength(1);
+    expect(channels[0]?.sharePercent).toBe(100);
+
+    const series = await repo.getGuildActivitySeries('g1', '7d', now);
+    expect(series).toHaveLength(7);
+    expect(series[6]?.messages).toBe(3);
+    expect(series[6]?.voiceMinutes).toBe(55);
+
+    const heatmap = await repo.getGuildHourlyHeatmap('g1', 30, now);
+    expect(heatmap).toHaveLength(168);
+    // 2026-12-09 is Wednesday (UTC day 3), hour 18
+    const wed18 = heatmap.find((c) => c.dayOfWeek === 3 && c.hour === 18);
+    expect(wed18?.messages).toBe(3);
+    expect(wed18?.voiceMinutes).toBe(55);
+
+    const growth = await repo.getMemberGrowthSeries('g1', '7d', now);
+    expect(growth).toHaveLength(7);
+    expect(growth[6]).toEqual({ day: '2026-12-09', joins: 2, leaves: 1, net: 1 });
+  });
+});

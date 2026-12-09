@@ -157,3 +157,9 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Local SQLite databases
+**/data/*.db
+**/data/*.db-wal
+**/data/*.db-shm
+**/data/*.sqlite*

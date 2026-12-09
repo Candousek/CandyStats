@@ -1,8 +1,12 @@
 {
   "name": "candystats",
   "version": "1.0.0",
-  "description": "",
+  "description": "Discord statistics tracker bot and dashboard",
   "main": "index.js",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "dependencies": {
     "@candousek/candyhandler": "^0.1.0",
     "discord-api-types": "^0.38.62",
@@ -17,8 +21,22 @@
     "undici-types": "^8.9.0",
     "ws": "^8.23.1"
   },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "dotenv": "^16.5.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && tsc --noEmit -p packages/db/tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "npm --workspace=@candystats/db run generate",
+    "db:migrate": "npm --workspace=@candystats/db run migrate",
+    "db:seed": "npm --workspace=@candystats/db run seed",
+    "db:seed:reset": "npm --workspace=@candystats/db run seed:reset",
+    "db:compact": "npm --workspace=@candystats/db run compact"
   },
   "keywords": [],
   "author": "",

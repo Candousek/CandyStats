@@ -1,0 +1,234 @@
+import {
+  bigint,
+  index,
+  int,
+  mysqlTable,
+  primaryKey,
+  varchar,
+} from 'drizzle-orm/mysql-core';
+
+export const guilds = mysqlTable('guilds', {
+  id: varchar('id', { length: 32 }).primaryKey(),
+  name: varchar('name', { length: 128 }).notNull(),
+  icon: varchar('icon', { length: 128 }),
+  memberCount: int('member_count').notNull().default(0),
+  locale: varchar('locale', { length: 8 }).notNull().default('en'),
+  joinedAt: bigint('joined_at', { mode: 'number' }).notNull(),
+  updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+});
+
+export const users = mysqlTable('users', {
+  id: varchar('id', { length: 32 }).primaryKey(),
+  username: varchar('username', { length: 64 }).notNull(),
+  globalName: varchar('global_name', { length: 64 }),
+  avatar: varchar('avatar', { length: 128 }),
+  isBot: int('is_bot').notNull().default(0),
+  updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+});
+
+export const channels = mysqlTable(
+  'channels',
+  {
+    id: varchar('id', { length: 32 }).primaryKey(),
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 128 }).notNull(),
+    type: int('type').notNull().default(0),
+    parentId: varchar('parent_id', { length: 32 }),
+    deleted: int('deleted').notNull().default(0),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [index('channels_guild_idx').on(table.guildId)],
+);
+
+export const guildMembers = mysqlTable(
+  'guild_members',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id', { length: 32 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    messageCount: int('message_count').notNull().default(0),
+    wordCount: int('word_count').notNull().default(0),
+    attachmentCount: int('attachment_count').notNull().default(0),
+    reactionGivenCount: int('reaction_given_count').notNull().default(0),
+    voiceMinutes: int('voice_minutes').notNull().default(0),
+    voiceSessionCount: int('voice_session_count').notNull().default(0),
+    activeDays: int('active_days').notNull().default(0),
+    currentStreak: int('current_streak').notNull().default(0),
+    longestStreak: int('longest_streak').notNull().default(0),
+    lastActiveDay: varchar('last_active_day', { length: 10 }),
+    lastMessageAt: bigint('last_message_at', { mode: 'number' }),
+    lastVoiceAt: bigint('last_voice_at', { mode: 'number' }),
+    firstSeenAt: bigint('first_seen_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.userId] }),
+    index('guild_members_msg_idx').on(table.guildId, table.messageCount),
+    index('guild_members_voice_idx').on(table.guildId, table.voiceMinutes),
+  ],
+);
+
+export const channelTotals = mysqlTable(
+  'channel_totals',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    channelId: varchar('channel_id', { length: 32 })
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    messageCount: int('message_count').notNull().default(0),
+    wordCount: int('word_count').notNull().default(0),
+    attachmentCount: int('attachment_count').notNull().default(0),
+    voiceMinutes: int('voice_minutes').notNull().default(0),
+    lastActivityAt: bigint('last_activity_at', { mode: 'number' }),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.guildId, table.channelId] })],
+);
+
+export const hourlyActivity = mysqlTable(
+  'hourly_activity',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id', { length: 32 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channelId: varchar('channel_id', { length: 32 })
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    hourBucket: varchar('hour_bucket', { length: 13 }).notNull(),
+    messageCount: int('message_count').notNull().default(0),
+    wordCount: int('word_count').notNull().default(0),
+    attachmentCount: int('attachment_count').notNull().default(0),
+    reactionCount: int('reaction_count').notNull().default(0),
+    voiceMinutes: int('voice_minutes').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.guildId, table.userId, table.channelId, table.hourBucket],
+    }),
+    index('hourly_guild_bucket_idx').on(table.guildId, table.hourBucket),
+    index('hourly_user_bucket_idx').on(table.guildId, table.userId, table.hourBucket),
+    index('hourly_bucket_idx').on(table.hourBucket),
+  ],
+);
+
+export const dailyActivity = mysqlTable(
+  'daily_activity',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id', { length: 32 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channelId: varchar('channel_id', { length: 32 })
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    dayBucket: varchar('day_bucket', { length: 10 }).notNull(),
+    messageCount: int('message_count').notNull().default(0),
+    wordCount: int('word_count').notNull().default(0),
+    attachmentCount: int('attachment_count').notNull().default(0),
+    reactionCount: int('reaction_count').notNull().default(0),
+    voiceMinutes: int('voice_minutes').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.guildId, table.userId, table.channelId, table.dayBucket],
+    }),
+    index('daily_guild_bucket_idx').on(table.guildId, table.dayBucket),
+    index('daily_user_bucket_idx').on(table.guildId, table.userId, table.dayBucket),
+    index('daily_bucket_idx').on(table.dayBucket),
+  ],
+);
+
+export const monthlyGuildStats = mysqlTable(
+  'monthly_guild_stats',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    monthBucket: varchar('month_bucket', { length: 7 }).notNull(),
+    messageCount: int('message_count').notNull().default(0),
+    wordCount: int('word_count').notNull().default(0),
+    attachmentCount: int('attachment_count').notNull().default(0),
+    reactionCount: int('reaction_count').notNull().default(0),
+    voiceMinutes: int('voice_minutes').notNull().default(0),
+    activeUsers: int('active_users').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.guildId, table.monthBucket] })],
+);
+
+export const monthlyUserStats = mysqlTable(
+  'monthly_user_stats',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id', { length: 32 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    monthBucket: varchar('month_bucket', { length: 7 }).notNull(),
+    messageCount: int('message_count').notNull().default(0),
+    wordCount: int('word_count').notNull().default(0),
+    attachmentCount: int('attachment_count').notNull().default(0),
+    reactionCount: int('reaction_count').notNull().default(0),
+    voiceMinutes: int('voice_minutes').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.userId, table.monthBucket] }),
+    index('monthly_user_guild_month_idx').on(table.guildId, table.monthBucket),
+  ],
+);
+
+export const activeVoiceSessions = mysqlTable(
+  'active_voice_sessions',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id', { length: 32 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channelId: varchar('channel_id', { length: 32 })
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    joinedAt: bigint('joined_at', { mode: 'number' }).notNull(),
+    lastFlushedAt: bigint('last_flushed_at', { mode: 'number' }).notNull(),
+    isMuted: int('is_muted').notNull().default(0),
+    isDeafened: int('is_deafened').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.guildId, table.userId] })],
+);
+
+export const memberEvents = mysqlTable(
+  'member_events',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    dayBucket: varchar('day_bucket', { length: 10 }).notNull(),
+    joins: int('joins').notNull().default(0),
+    leaves: int('leaves').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.guildId, table.dayBucket] })],
+);
+
+export const compactionRuns = mysqlTable('compaction_runs', {
+  id: int('id').primaryKey().autoincrement(),
+  ranAt: bigint('ran_at', { mode: 'number' }).notNull(),
+  hourlyCutoff: varchar('hourly_cutoff', { length: 13 }).notNull(),
+  dailyCutoff: varchar('daily_cutoff', { length: 10 }).notNull(),
+  hourlyRowsPruned: int('hourly_rows_pruned').notNull(),
+  dailyRowsCompacted: int('daily_rows_compacted').notNull(),
+  monthlyRowsUpserted: int('monthly_rows_upserted').notNull(),
+  durationMs: int('duration_ms').notNull(),
+});
