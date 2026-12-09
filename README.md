@@ -47,3 +47,7 @@ When migrating to MySQL:
 ## Swapping the Logo
 
 Replace `apps/web/public/logo.svg` (or set `NEXT_PUBLIC_LOGO_PATH=/your-logo.png` in `.env`).
+
+## Deployment (Docker + Nginx)
+
+Production `Dockerfile` (`bot` and `web` targets), `docker-compose.yml`, and Nginx reverse proxy template (`deploy/nginx/candystats.conf`) are included. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the step-by-step server deployment guide.

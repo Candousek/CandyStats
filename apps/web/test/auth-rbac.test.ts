@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NextRequest } from 'next/server';
 import {
   StatsRepository,
   applySqliteMigrations,
@@ -27,6 +28,7 @@ import {
   verifySession,
   verifySessionId,
 } from '@/lib/session';
+import { getPublicOrigin, isHttpsRequest } from '@/lib/request-origin';
 
 describe('Web Auth & RBAC', () => {
   let dbClient: SqliteDatabaseClient;
@@ -298,5 +300,30 @@ describe('Web Auth & RBAC', () => {
     expect(parseSortByParam('reactions')).toBe('reactions');
     expect(parseSortByParam('voice')).toBe('voice');
     expect(parseSortByParam('invalid')).toBe('messages');
+  });
+
+  it('resolves public origin and HTTPS state from Nginx reverse-proxy headers', () => {
+    const directReq = new NextRequest('http://localhost:3000/api/auth/login');
+    expect(getPublicOrigin(directReq)).toBe('http://localhost:3000');
+    expect(isHttpsRequest(directReq)).toBe(false);
+
+    const proxiedReq = new NextRequest('http://127.0.0.1:3000/api/auth/login', {
+      headers: {
+        host: '127.0.0.1:3000',
+        'x-forwarded-proto': 'https',
+        'x-forwarded-host': 'stats.example.com',
+      },
+    });
+    expect(getPublicOrigin(proxiedReq)).toBe('https://stats.example.com');
+    expect(isHttpsRequest(proxiedReq)).toBe(true);
+
+    const multiHopReq = new NextRequest('http://127.0.0.1:3000/api/auth/callback', {
+      headers: {
+        host: 'stats.example.com',
+        'x-forwarded-proto': 'https, http',
+      },
+    });
+    expect(getPublicOrigin(multiHopReq)).toBe('https://stats.example.com');
+    expect(isHttpsRequest(multiHopReq)).toBe(true);
   });
 });

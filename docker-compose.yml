@@ -1,0 +1,48 @@
+secrets:
+  npmrc:
+    file: ./.npmrc
+
+volumes:
+  candystats_data:
+
+services:
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: bot
+      secrets:
+        - npmrc
+    restart: unless-stopped
+    stop_grace_period: 15s
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      SQLITE_PATH: /app/data/candystats.db
+    volumes:
+      - candystats_data:/app/data
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      secrets:
+        - npmrc
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
+        NEXT_PUBLIC_LOGO_PATH: ${NEXT_PUBLIC_LOGO_PATH:-}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      SQLITE_PATH: /app/data/candystats.db
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - candystats_data:/app/data

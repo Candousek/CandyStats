@@ -6,6 +6,7 @@ import {
   SESSION_TTL_SECONDS,
   createServerSessionToken,
 } from '@/lib/session';
+import { isHttpsRequest } from '@/lib/request-origin';
 
 export const runtime = 'nodejs';
 
@@ -26,9 +27,7 @@ export async function POST(req: NextRequest) {
   const sessionData = await buildDemoSession(persona, repo);
   const token = await createServerSessionToken(sessionData, repo);
 
-  const isHttps =
-    req.nextUrl.protocol === 'https:' ||
-    req.headers.get('x-forwarded-proto') === 'https';
+  const isHttps = isHttpsRequest(req);
 
   const res = NextResponse.json({ ok: true, redirectTo: '/dashboard', persona });
   res.cookies.set(SESSION_COOKIE_NAME, token, {

@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+.env.*
+.npmrc
+node_modules
+**/node_modules
+apps/web/.next
+data
+**/data/*.db*
+coverage
+*.log
+*.tsbuildinfo
+docs
+deploy
+README.md

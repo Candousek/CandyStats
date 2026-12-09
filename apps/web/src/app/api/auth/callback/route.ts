@@ -10,15 +10,17 @@ import {
   SESSION_TTL_SECONDS,
   createServerSessionToken,
 } from '@/lib/session';
+import { getPublicOrigin, isHttpsRequest } from '@/lib/request-origin';
 
 export const runtime = 'nodejs';
 const logger = createLogger('web:auth:callback');
 
 export async function GET(req: NextRequest) {
+  const origin = getPublicOrigin(req);
   const oauthError = req.nextUrl.searchParams.get('error');
   if (oauthError) {
     logger.warn('Discord OAuth callback returned error parameter', { oauthError });
-    return NextResponse.redirect(new URL('/?error=oauth_failed', req.url));
+    return NextResponse.redirect(new URL('/?error=oauth_failed', origin));
   }
 
   const code = req.nextUrl.searchParams.get('code');
@@ -33,19 +35,17 @@ export async function GET(req: NextRequest) {
       stateMatches: Boolean(state && expectedState && state === expectedState),
       host: req.headers.get('host'),
     });
-    return NextResponse.redirect(new URL('/?error=invalid_state', req.url));
+    return NextResponse.redirect(new URL('/?error=invalid_state', origin));
   }
 
   try {
-    const accessToken = await exchangeDiscordCode(code, req.nextUrl.origin);
+    const accessToken = await exchangeDiscordCode(code, origin);
     const { user, guilds } = await fetchDiscordProfileAndGuilds(accessToken);
     const token = await createServerSessionToken({ user, guilds, isDemo: false });
 
-    const isHttps =
-      req.nextUrl.protocol === 'https:' ||
-      req.headers.get('x-forwarded-proto') === 'https';
+    const isHttps = isHttpsRequest(req);
 
-    const res = NextResponse.redirect(new URL('/dashboard', req.url));
+    const res = NextResponse.redirect(new URL('/dashboard', origin));
     res.cookies.delete(OAUTH_STATE_COOKIE_NAME);
     res.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
@@ -57,6 +57,6 @@ export async function GET(req: NextRequest) {
     return res;
   } catch (err) {
     logger.error('Discord OAuth callback failed', err);
-    return NextResponse.redirect(new URL('/?error=oauth_failed', req.url));
+    return NextResponse.redirect(new URL('/?error=oauth_failed', origin));
   }
 }

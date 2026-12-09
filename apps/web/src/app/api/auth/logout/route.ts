@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, destroyServerSession } from '@/lib/session';
+import { getPublicOrigin } from '@/lib/request-origin';
 
 export const runtime = 'nodejs';
 
@@ -15,7 +16,7 @@ async function revokeRequestSession(req: NextRequest): Promise<void> {
 
 async function clearAndRedirect(req: NextRequest) {
   await revokeRequestSession(req);
-  const res = NextResponse.redirect(new URL('/', req.url));
+  const res = NextResponse.redirect(new URL('/', getPublicOrigin(req)));
   res.cookies.delete(SESSION_COOKIE_NAME);
   return res;
 }
