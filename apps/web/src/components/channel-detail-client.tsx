@@ -16,6 +16,7 @@ import { ActivityHeatmap } from './activity-heatmap';
 import { GuildIcon } from './guild-icon';
 import { KpiCard } from './kpi-card';
 import { LeaderboardTable } from './leaderboard-table';
+import { TopEmojisCard } from './top-emojis-card';
 
 const RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
 
@@ -206,6 +207,13 @@ export function ChannelDetailClient({
             entries={server.topUsers.entries}
             sortBy={payload.sortBy}
             onSortChange={(next) => refreshChannel({ sortBy: next })}
+            dict={dict}
+          />
+
+          <TopEmojisCard
+            title={dict.dashboard.emojis.channelTitle}
+            emojis={server.topEmojis}
+            showUsers
             dict={dict}
           />
         </div>

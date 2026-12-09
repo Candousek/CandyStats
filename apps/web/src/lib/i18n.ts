@@ -30,6 +30,10 @@ export interface WebDictionary {
     openDashboard: string;
     adminScopeNote: string;
     memberScopeNote: string;
+    addToServerTitle: string;
+    addToServerDesc: string;
+    addToServerAction: string;
+    addToServerMissingClientId: string;
   };
   dashboard: {
     backToServers: string;
@@ -199,6 +203,13 @@ export interface WebDictionary {
       errorNotice: string;
       unsavedNotice: string;
     };
+    emojis: {
+      title: string;
+      personalTitle: string;
+      channelTitle: string;
+      empty: string;
+      users: string;
+    };
   };
 }
 
@@ -231,6 +242,10 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       openDashboard: 'Open stats',
       adminScopeNote: 'Full server overview & member leaderboards',
       memberScopeNote: 'Personal statistics only',
+      addToServerTitle: 'Add to Server',
+      addToServerDesc: 'Invite CandyStats bot to another Discord server in one click.',
+      addToServerAction: 'Invite Bot',
+      addToServerMissingClientId: 'Set DISCORD_CLIENT_ID to enable 1-click invite',
     },
     dashboard: {
       backToServers: 'All servers',
@@ -400,6 +415,13 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         errorNotice: 'Failed to save settings.',
         unsavedNotice: 'Unsaved changes',
       },
+      emojis: {
+        title: 'Top Reaction Emojis',
+        personalTitle: 'Most Used Reaction Emojis',
+        channelTitle: 'Top Reaction Emojis in Channel',
+        empty: 'No emoji reactions recorded for this period yet.',
+        users: 'users',
+      },
     },
   },
   cs: {
@@ -430,6 +452,10 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
       openDashboard: 'Otevřít statistiky',
       adminScopeNote: 'Kompletní statistiky serveru a žebříčky',
       memberScopeNote: 'Pouze tvoje osobní statistiky',
+      addToServerTitle: 'Přidat na server',
+      addToServerDesc: 'Pozvi bota CandyStats na další Discord server jedním kliknutím.',
+      addToServerAction: 'Pozvat bota',
+      addToServerMissingClientId: 'Nastav DISCORD_CLIENT_ID pro pozvánku jedním kliknutím',
     },
     dashboard: {
       backToServers: 'Všechny servery',
@@ -598,6 +624,13 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         savedNotice: 'Nastavení uloženo.',
         errorNotice: 'Uložení nastavení selhalo.',
         unsavedNotice: 'Neuložené změny',
+      },
+      emojis: {
+        title: 'Nejčastější emoji v reakcích',
+        personalTitle: 'Nejpoužívanější emoji v reakcích',
+        channelTitle: 'Nejčastější emoji v kanálu',
+        empty: 'Pro toto období zatím nejsou zaznamenány žádné reakce s emoji.',
+        users: 'uživatelů',
       },
     },
   },

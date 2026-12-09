@@ -18,6 +18,7 @@ import type {
   LeaderboardSortBy,
   MemberGrowthPoint,
   TimeRange,
+  TopEmojiEntry,
   UpdateGuildSettingsInput,
   UserChannelStats,
   UserGuildStats,
@@ -52,6 +53,7 @@ export interface DashboardPayload {
     deltas: UserStatsDeltas | null;
     series: ActivityPoint[];
     topChannels: ChannelStatsEntry[];
+    topEmojis: TopEmojiEntry[];
   };
   server: {
     overview: GuildOverviewStats;
@@ -62,6 +64,7 @@ export interface DashboardPayload {
     channels: ChannelStatsEntry[];
     growth: MemberGrowthPoint[];
     invites: GuildInviteSummary;
+    topEmojis: TopEmojiEntry[];
     compactionRuns: CompactionRunRecord[];
   } | null;
   settingsPayload: GuildSettingsPayload | null;
@@ -119,11 +122,12 @@ export async function loadDashboardPayload(options: {
     icon: dbGuild.icon ?? sessionGuild.icon,
   };
 
-  const [personalStats, personalDeltas, personalSeries, personalChannels] = await Promise.all([
+  const [personalStats, personalDeltas, personalSeries, personalChannels, personalEmojis] = await Promise.all([
     repo.getUserGuildStats(guildId, session.user.id, range, now),
     repo.getUserGuildDeltas(guildId, session.user.id, range, now),
     repo.getUserActivitySeries(guildId, session.user.id, range, now),
     repo.getUserTopChannels(guildId, session.user.id, range, 10, now),
+    repo.getUserTopEmojis(guildId, session.user.id, range, 10, now),
   ]);
 
   if (!sessionGuild.isAdmin) {
@@ -138,6 +142,7 @@ export async function loadDashboardPayload(options: {
         deltas: personalDeltas,
         series: personalSeries,
         topChannels: personalChannels,
+        topEmojis: personalEmojis,
       },
       server: null,
       settingsPayload: null,
@@ -153,6 +158,7 @@ export async function loadDashboardPayload(options: {
     channels,
     growth,
     invites,
+    topEmojis,
     compactionRuns,
     guildSettings,
     guildChannels,
@@ -166,6 +172,7 @@ export async function loadDashboardPayload(options: {
     repo.getGuildChannelBreakdown(guildId, { range, type: channelType, limit: 20, now }),
     repo.getMemberGrowthSeries(guildId, range, now),
     repo.getGuildInviteSummary(guildId, range, now),
+    repo.getGuildTopEmojis(guildId, range, 12, now),
     repo.getRecentCompactionRuns(5),
     repo.getGuildSettings(guildId),
     repo.getGuildChannels(guildId),
@@ -183,6 +190,7 @@ export async function loadDashboardPayload(options: {
       deltas: personalDeltas,
       series: personalSeries,
       topChannels: personalChannels,
+      topEmojis: personalEmojis,
     },
     server: {
       overview,
@@ -193,6 +201,7 @@ export async function loadDashboardPayload(options: {
       channels,
       growth,
       invites,
+      topEmojis,
       compactionRuns,
     },
     settingsPayload: {
@@ -211,6 +220,7 @@ export interface UserDetailPayload {
   deltas: UserStatsDeltas | null;
   series: ActivityPoint[];
   topChannels: ChannelStatsEntry[];
+  topEmojis: TopEmojiEntry[];
 }
 
 export async function loadUserDetailPayload(options: {
@@ -241,11 +251,12 @@ export async function loadUserDetailPayload(options: {
     throw new AccessError(403, 'You can only view your own statistics on this server.');
   }
 
-  const [userStats, deltas, series, topChannels] = await Promise.all([
+  const [userStats, deltas, series, topChannels, topEmojis] = await Promise.all([
     repo.getUserGuildStats(guildId, userId, range, now),
     repo.getUserGuildDeltas(guildId, userId, range, now),
     repo.getUserActivitySeries(guildId, userId, range, now),
     repo.getUserTopChannels(guildId, userId, range, 15, now),
+    repo.getUserTopEmojis(guildId, userId, range, 10, now),
   ]);
 
   if (!userStats) {
@@ -260,6 +271,7 @@ export async function loadUserDetailPayload(options: {
     deltas,
     series,
     topChannels,
+    topEmojis,
   };
 }
 
@@ -279,6 +291,7 @@ export interface ChannelDetailPayload {
     series: ActivityPoint[];
     heatmap: HeatmapCell[];
     topUsers: LeaderboardResult;
+    topEmojis: TopEmojiEntry[];
   } | null;
 }
 
@@ -340,12 +353,13 @@ export async function loadChannelDetailPayload(options: {
     };
   }
 
-  const [details, deltas, series, heatmap, topUsers] = await Promise.all([
+  const [details, deltas, series, heatmap, topUsers, topEmojis] = await Promise.all([
     repo.getChannelDetails(guildId, channelId, range, now),
     repo.getChannelDetailsDeltas(guildId, channelId, range, now),
     repo.getChannelActivitySeries(guildId, channelId, range, now),
     repo.getChannelHourlyHeatmap(guildId, channelId, 30, now),
     repo.getChannelTopUsers(guildId, channelId, { sortBy, range, limit: 50, now }),
+    repo.getChannelTopEmojis(guildId, channelId, range, 10, now),
   ]);
 
   if (!details) {
@@ -368,6 +382,7 @@ export async function loadChannelDetailPayload(options: {
       series,
       heatmap,
       topUsers,
+      topEmojis,
     },
   };
 }

@@ -16,6 +16,12 @@ export function resolveUserAvatarUrl(userId: string, avatar: string | null): str
   return `https://cdn.discordapp.com/avatars/${userId}/${avatar}.${ext}?size=128`;
 }
 
+export function resolveEmojiUrl(emojiId: string | null, animated = false): string | null {
+  if (!emojiId) return null;
+  const ext = animated ? 'gif' : 'webp';
+  return `https://cdn.discordapp.com/emojis/${emojiId}.${ext}?size=48`;
+}
+
 export function getInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';

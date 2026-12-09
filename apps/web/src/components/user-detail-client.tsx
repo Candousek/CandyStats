@@ -10,6 +10,7 @@ import { ActivityChart } from './activity-chart';
 import { ChannelChart } from './channel-chart';
 import { GuildIcon, UserAvatar } from './guild-icon';
 import { KpiCard } from './kpi-card';
+import { TopEmojisCard } from './top-emojis-card';
 
 const RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
 
@@ -223,6 +224,12 @@ export function UserDetailClient({
         channels={payload.topChannels}
         channelType="all"
         showFilter={false}
+        dict={dict}
+      />
+
+      <TopEmojisCard
+        title={dict.dashboard.emojis.personalTitle}
+        emojis={payload.topEmojis}
         dict={dict}
       />
     </main>

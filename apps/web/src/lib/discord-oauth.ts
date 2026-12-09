@@ -28,6 +28,24 @@ export function getDiscordRedirectUri(origin?: string): string {
   return `${base.replace(/\/$/, '')}/api/auth/callback`;
 }
 
+export const BOT_INVITE_PERMISSIONS = '85024';
+
+export function buildBotInviteUrl(guildId?: string): string | null {
+  const clientId =
+    process.env.DISCORD_CLIENT_ID?.trim() ||
+    process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID?.trim();
+  if (!clientId) return null;
+
+  const url = new URL('https://discord.com/oauth2/authorize');
+  url.searchParams.set('client_id', clientId);
+  url.searchParams.set('permissions', BOT_INVITE_PERMISSIONS);
+  url.searchParams.set('scope', 'bot applications.commands');
+  if (guildId) {
+    url.searchParams.set('guild_id', guildId);
+  }
+  return url.toString();
+}
+
 export function buildDiscordAuthorizeUrl(state: string, origin?: string): string {
   const clientId = process.env.DISCORD_CLIENT_ID?.trim();
   if (!clientId) {

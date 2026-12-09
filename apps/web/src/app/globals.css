@@ -532,3 +532,75 @@ select {
 .chip-remove:hover {
   color: var(--accent-danger);
 }
+
+/* Dotted Add Server Card & Top Emojis */
+.card-dashed {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.125rem;
+  border-radius: 8px;
+  border: 2px dotted var(--border-strong);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.card-dashed:hover {
+  border-color: var(--accent-msg);
+  background: var(--surface-subtle);
+}
+
+.card-dashed-disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+
+.card-dashed-disabled:hover {
+  border-color: var(--border-strong);
+  background: transparent;
+}
+
+.card-dashed-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.875rem;
+}
+
+@media (max-width: 780px) {
+  .emoji-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.emoji-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  min-width: 0;
+}
+
+.emoji-glyph {
+  font-size: 1.2rem;
+  line-height: 1;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}

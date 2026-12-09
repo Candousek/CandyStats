@@ -21,6 +21,7 @@ import { KpiCard } from './kpi-card';
 import { LeaderboardTable } from './leaderboard-table';
 import { MemberGrowthChart } from './member-growth-chart';
 import { SettingsPanel } from './settings-panel';
+import { TopEmojisCard } from './top-emojis-card';
 
 const RANGES: readonly TimeRange[] = ['7d', '30d', '90d', '1y', 'all'];
 
@@ -289,6 +290,13 @@ export function GuildDashboardClient({
             dict={dict}
           />
 
+          <TopEmojisCard
+            title={dict.dashboard.emojis.title}
+            emojis={server.topEmojis}
+            showUsers
+            dict={dict}
+          />
+
           <footer
             className="card card-padded row-between muted mono"
             style={{ fontSize: '0.76rem' }}
@@ -414,6 +422,12 @@ export function GuildDashboardClient({
             channels={payload.personal.topChannels}
             channelType="all"
             showFilter={false}
+            dict={dict}
+          />
+
+          <TopEmojisCard
+            title={dict.dashboard.emojis.personalTitle}
+            emojis={payload.personal.topEmojis}
             dict={dict}
           />
         </div>
