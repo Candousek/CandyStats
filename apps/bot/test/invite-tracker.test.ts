@@ -117,4 +117,36 @@ describe('InviteTracker', () => {
     expect(summary.totalJoinsInRange).toBe(1);
     expect(summary.invites.find((i) => i.code === 'single1')?.uses).toBe(1);
   });
+
+  it('skips invite attribution when trackInvites is disabled in guild settings', async () => {
+    const t0 = new Date('2026-12-09T10:00:00.000Z').getTime();
+    await repo.upsertGuild({ id: 'g1', name: 'Invite Guild' });
+    await repo.updateGuildSettings('g1', { trackInvites: false });
+
+    const initial: TrackableInvite[] = [
+      {
+        code: 'candy',
+        guildId: 'g1',
+        inviter,
+        channel,
+        uses: 4,
+        maxUses: 0,
+        temporary: false,
+        createdTimestamp: t0 - 10_000,
+        expiresTimestamp: null,
+      },
+    ];
+    await inviteTracker.syncGuildInvites(guild, initial, t0);
+
+    const matched = await inviteTracker.handleMemberJoin(
+      guild,
+      joiner1,
+      [{ ...initial[0]!, uses: 5 }],
+      t0 + 5_000,
+    );
+    expect(matched).toBeNull();
+
+    const summary = await repo.getGuildInviteSummary('g1', '7d', new Date(t0 + 10_000));
+    expect(summary.totalJoinsInRange).toBe(0);
+  });
 });

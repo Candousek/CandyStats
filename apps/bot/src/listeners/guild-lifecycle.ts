@@ -6,6 +6,7 @@ import {
   toTrackableChannel,
   toTrackableGuild,
   toTrackableInvite,
+  toTrackableRole,
   toTrackableUser,
 } from './_adapters.js';
 
@@ -21,6 +22,11 @@ export const guildCreateListener = new Listener({
 
     for (const channel of guild.channels.cache.values()) {
       await tracker.handleChannelUpdate(toTrackableChannel(guild.id, channel));
+    }
+
+    for (const role of guild.roles.cache.values()) {
+      if (role.id === guild.id) continue;
+      await tracker.handleRoleUpdate(toTrackableRole(guild.id, role));
     }
 
     const invites = await fetchGuildInvitesSafely(guild, appLogger);
@@ -113,5 +119,35 @@ export const channelDeleteListener = new Listener({
     if (!('guild' in channel) || !channel.guild) return;
     const { tracker } = getBotServices(channel.client as unknown as CandyClient);
     await tracker.handleChannelDelete(channel.id);
+  },
+});
+
+export const roleCreateListener = new Listener({
+  name: 'stats_role_create',
+  event: Events.GuildRoleCreate,
+  run: async (role) => {
+    if (role.id === role.guild.id) return;
+    const { tracker } = getBotServices(role.client as unknown as CandyClient);
+    await tracker.handleRoleUpdate(toTrackableRole(role.guild.id, role));
+  },
+});
+
+export const roleUpdateListener = new Listener({
+  name: 'stats_role_update',
+  event: Events.GuildRoleUpdate,
+  run: async (_oldRole, newRole) => {
+    if (newRole.id === newRole.guild.id) return;
+    const { tracker } = getBotServices(newRole.client as unknown as CandyClient);
+    await tracker.handleRoleUpdate(toTrackableRole(newRole.guild.id, newRole));
+  },
+});
+
+export const roleDeleteListener = new Listener({
+  name: 'stats_role_delete',
+  event: Events.GuildRoleDelete,
+  run: async (role) => {
+    if (role.id === role.guild.id) return;
+    const { tracker } = getBotServices(role.client as unknown as CandyClient);
+    await tracker.handleRoleDelete(role.id);
   },
 });

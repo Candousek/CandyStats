@@ -1,7 +1,12 @@
 import { Events } from 'discord.js';
 import { Listener, type CandyClient } from '@candousek/candyhandler';
 import { getBotServices } from '../types.js';
-import { toTrackableChannel, toTrackableGuild, toTrackableUser } from './_adapters.js';
+import {
+  extractMemberRoleIds,
+  toTrackableChannel,
+  toTrackableGuild,
+  toTrackableUser,
+} from './_adapters.js';
 
 export const reactionAddListener = new Listener({
   name: 'stats_reaction_add',
@@ -28,11 +33,13 @@ export const reactionAddListener = new Listener({
     const message = reaction.message;
     if (!message.guild) return;
 
+    const member = message.guild.members.cache.get(resolvedUser.id);
     const { tracker } = getBotServices(message.client as unknown as CandyClient);
     await tracker.handleReactionAdd({
       guild: toTrackableGuild(message.guild),
       user: toTrackableUser(resolvedUser),
       channel: toTrackableChannel(message.guild.id, message.channel),
+      roleIds: extractMemberRoleIds(member),
     });
   },
 });

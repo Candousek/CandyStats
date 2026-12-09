@@ -1,7 +1,12 @@
 import { Events } from 'discord.js';
 import { Listener, type CandyClient } from '@candousek/candyhandler';
 import { getBotServices } from '../types.js';
-import { toTrackableChannel, toTrackableGuild, toTrackableUser } from './_adapters.js';
+import {
+  extractMemberRoleIds,
+  toTrackableChannel,
+  toTrackableGuild,
+  toTrackableUser,
+} from './_adapters.js';
 
 export const messageCreateListener = new Listener({
   name: 'stats_message_create',
@@ -14,6 +19,7 @@ export const messageCreateListener = new Listener({
       guild: toTrackableGuild(message.guild),
       author: toTrackableUser(message.author),
       channel: toTrackableChannel(message.guild.id, message.channel),
+      roleIds: extractMemberRoleIds(message.member),
       content: message.content,
       attachmentCount: message.attachments.size,
       createdTimestamp: message.createdTimestamp,

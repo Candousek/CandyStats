@@ -2,9 +2,11 @@ import { Events } from 'discord.js';
 import { Listener, type CandyClient } from '@candousek/candyhandler';
 import { getBotServices } from '../types.js';
 import {
+  extractMemberRoleIds,
   fetchGuildInvitesSafely,
   toTrackableChannel,
   toTrackableGuild,
+  toTrackableRole,
   toTrackableUser,
 } from './_adapters.js';
 
@@ -23,12 +25,23 @@ export const readyListener = new Listener({
 
     for (const guild of discordClient.guilds.cache.values()) {
       const trackableGuild = toTrackableGuild(guild);
+      await tracker.syncGuildMetadata(trackableGuild, Date.now(), true);
+
+      for (const channel of guild.channels.cache.values()) {
+        await tracker.handleChannelUpdate(toTrackableChannel(guild.id, channel));
+      }
+      for (const role of guild.roles.cache.values()) {
+        if (role.id === guild.id) continue;
+        await tracker.handleRoleUpdate(toTrackableRole(guild.id, role));
+      }
+
       const activeMembers = [];
       for (const vs of guild.voiceStates.cache.values()) {
         if (!vs.channel || !vs.member) continue;
         activeMembers.push({
           user: toTrackableUser(vs.member.user),
           channel: toTrackableChannel(guild.id, vs.channel),
+          roleIds: extractMemberRoleIds(vs.member),
           mute: Boolean(vs.mute),
           deaf: Boolean(vs.deaf),
         });

@@ -191,6 +191,12 @@ export class InviteTracker {
       return null;
     }
 
+    const settings = await this.repo.getGuildSettings(guild.id);
+    if (!settings.trackInvites) {
+      this.setGuildCache(guild.id, currentInvites);
+      return null;
+    }
+
     const previousMap = this.cache.get(guild.id) ?? new Map<string, CachedInvite>();
     const currentCodes = new Set(currentInvites.map((i) => i.code));
 

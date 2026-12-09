@@ -1,5 +1,5 @@
 import type { StatsRepository } from '@candystats/db';
-import type { Logger } from '@candystats/shared';
+import type { GuildSettings, Logger } from '@candystats/shared';
 
 export interface TrackableGuildInfo {
   id: string;
@@ -25,10 +25,20 @@ export interface TrackableChannelInfo {
   parentId: string | null;
 }
 
+export interface TrackableRoleInfo {
+  id: string;
+  guildId: string;
+  name: string;
+  color: number;
+  position: number;
+  managed: boolean;
+}
+
 export interface TrackableMessage {
   guild: TrackableGuildInfo | null;
   author: TrackableUserInfo;
   channel: TrackableChannelInfo;
+  roleIds?: string[];
   content: string;
   attachmentCount: number;
   createdTimestamp: number;
@@ -38,12 +48,14 @@ export interface TrackableReaction {
   guild: TrackableGuildInfo | null;
   user: TrackableUserInfo;
   channel: TrackableChannelInfo;
+  roleIds?: string[];
 }
 
 export interface TrackableVoiceState {
   guild: TrackableGuildInfo;
   user: TrackableUserInfo;
   channel: TrackableChannelInfo | null;
+  roleIds?: string[];
   mute: boolean;
   deaf: boolean;
 }
@@ -53,6 +65,7 @@ export interface TrackableGuildVoiceSnapshot {
   activeMembers: Array<{
     user: TrackableUserInfo;
     channel: TrackableChannelInfo;
+    roleIds?: string[];
     mute: boolean;
     deaf: boolean;
   }>;
@@ -65,16 +78,60 @@ export function countWords(content: string): number {
 }
 
 const METADATA_TTL_MS = 10 * 60_000;
+const DEFAULT_SETTINGS_TTL_MS = 5_000;
+
+interface CachedGuildSettings {
+  settings: GuildSettings;
+  fetchedAt: number;
+}
 
 export class ActivityTracker {
   private readonly syncedGuilds = new Map<string, number>();
   private readonly syncedUsers = new Map<string, number>();
   private readonly syncedChannels = new Map<string, number>();
+  private readonly settingsCache = new Map<string, CachedGuildSettings>();
+  private readonly settingsCacheTtlMs: number;
 
   constructor(
     private readonly repo: StatsRepository,
     private readonly logger: Logger,
-  ) {}
+    options?: { settingsCacheTtlMs?: number },
+  ) {
+    this.settingsCacheTtlMs = options?.settingsCacheTtlMs ?? DEFAULT_SETTINGS_TTL_MS;
+  }
+
+  invalidateGuildSettings(guildId?: string): void {
+    if (guildId) {
+      this.settingsCache.delete(guildId);
+    } else {
+      this.settingsCache.clear();
+    }
+  }
+
+  private async getSettings(guildId: string, now: number): Promise<GuildSettings> {
+    if (this.settingsCacheTtlMs > 0) {
+      const cached = this.settingsCache.get(guildId);
+      if (cached && now - cached.fetchedAt < this.settingsCacheTtlMs) {
+        return cached.settings;
+      }
+    }
+    const settings = await this.repo.getGuildSettings(guildId);
+    if (this.settingsCacheTtlMs > 0) {
+      this.settingsCache.set(guildId, { settings, fetchedAt: now });
+    }
+    return settings;
+  }
+
+  private isChannelIgnored(settings: GuildSettings, channel: TrackableChannelInfo): boolean {
+    if (settings.ignoredChannelIds.includes(channel.id)) return true;
+    if (channel.parentId && settings.ignoredChannelIds.includes(channel.parentId)) return true;
+    return false;
+  }
+
+  private hasIgnoredRole(settings: GuildSettings, roleIds?: string[]): boolean {
+    if (!roleIds || roleIds.length === 0 || settings.ignoredRoleIds.length === 0) return false;
+    return roleIds.some((id) => settings.ignoredRoleIds.includes(id));
+  }
 
   async syncGuildMetadata(guild: TrackableGuildInfo, now: number = Date.now(), force = false): Promise<void> {
     const last = this.syncedGuilds.get(guild.id) ?? 0;
@@ -129,6 +186,15 @@ export class ActivityTracker {
     await this.syncUserMetadata(message.author, timestamp);
     await this.syncChannelMetadata(message.channel, timestamp);
 
+    const settings = await this.getSettings(message.guild.id, timestamp);
+    if (
+      !settings.trackMessages ||
+      this.isChannelIgnored(settings, message.channel) ||
+      this.hasIgnoredRole(settings, message.roleIds)
+    ) {
+      return;
+    }
+
     await this.repo.recordMessage({
       guildId: message.guild.id,
       userId: message.author.id,
@@ -146,6 +212,15 @@ export class ActivityTracker {
     await this.syncUserMetadata(reaction.user, now);
     await this.syncChannelMetadata(reaction.channel, now);
 
+    const settings = await this.getSettings(reaction.guild.id, now);
+    if (
+      !settings.trackReactions ||
+      this.isChannelIgnored(settings, reaction.channel) ||
+      this.hasIgnoredRole(settings, reaction.roleIds)
+    ) {
+      return;
+    }
+
     await this.repo.recordReaction({
       guildId: reaction.guild.id,
       userId: reaction.user.id,
@@ -157,9 +232,13 @@ export class ActivityTracker {
   private resolveTrackedChannel(
     guild: TrackableGuildInfo,
     channel: TrackableChannelInfo | null,
+    settings: GuildSettings,
   ): TrackableChannelInfo | null {
     if (!channel) return null;
-    if (guild.afkChannelId && channel.id === guild.afkChannelId) {
+    if (settings.ignoreAfkVoice && guild.afkChannelId && channel.id === guild.afkChannelId) {
+      return null;
+    }
+    if (this.isChannelIgnored(settings, channel)) {
       return null;
     }
     return channel;
@@ -173,11 +252,16 @@ export class ActivityTracker {
     if (newState.user.bot) return;
 
     const guild = newState.guild;
-    const oldChannel = this.resolveTrackedChannel(guild, oldState.channel);
-    const newChannel = this.resolveTrackedChannel(guild, newState.channel);
-
     await this.syncGuildMetadata(guild, now);
     await this.syncUserMetadata(newState.user, now);
+
+    const settings = await this.getSettings(guild.id, now);
+    const oldChannel = this.resolveTrackedChannel(guild, oldState.channel, settings);
+    const roleBlocked = this.hasIgnoredRole(settings, newState.roleIds);
+    const newChannel =
+      !settings.trackVoice || roleBlocked
+        ? null
+        : this.resolveTrackedChannel(guild, newState.channel, settings);
 
     if (!oldChannel && newChannel) {
       await this.syncChannelMetadata(newChannel, now);
@@ -192,12 +276,14 @@ export class ActivityTracker {
       return;
     }
 
-    if (oldChannel && !newChannel) {
-      await this.repo.endVoiceSession(guild.id, newState.user.id, now);
+    if (!newChannel) {
+      if (oldState.channel || roleBlocked || !settings.trackVoice) {
+        await this.repo.endVoiceSession(guild.id, newState.user.id, now);
+      }
       return;
     }
 
-    if (oldChannel && newChannel && oldChannel.id !== newChannel.id) {
+    if (oldChannel && oldChannel.id !== newChannel.id) {
       await this.syncChannelMetadata(newChannel, now);
       await this.repo.endVoiceSession(guild.id, newState.user.id, now);
       await this.repo.startVoiceSession({
@@ -211,12 +297,10 @@ export class ActivityTracker {
       return;
     }
 
-    if (oldChannel && newChannel && oldChannel.id === newChannel.id) {
-      await this.repo.updateVoiceSessionState(guild.id, newState.user.id, {
-        isMuted: newState.mute,
-        isDeafened: newState.deaf,
-      });
-    }
+    await this.repo.updateVoiceSessionState(guild.id, newState.user.id, {
+      isMuted: newState.mute,
+      isDeafened: newState.deaf,
+    });
   }
 
   async reconcileGuildVoiceSessions(
@@ -225,16 +309,20 @@ export class ActivityTracker {
   ): Promise<{ closed: number; started: number }> {
     await this.syncGuildMetadata(snapshot.guild, now, true);
 
+    const settings = await this.getSettings(snapshot.guild.id, now);
     const existingSessions = (await this.repo.getAllActiveVoiceSessions()).filter(
       (s) => s.guildId === snapshot.guild.id,
     );
     const dbByUser = new Map(existingSessions.map((s) => [s.userId, s]));
 
-    const liveMembers = snapshot.activeMembers.filter(
-      (m) =>
-        !m.user.bot &&
-        (!snapshot.guild.afkChannelId || m.channel.id !== snapshot.guild.afkChannelId),
-    );
+    const liveMembers = !settings.trackVoice
+      ? []
+      : snapshot.activeMembers.filter(
+          (m) =>
+            !m.user.bot &&
+            !this.hasIgnoredRole(settings, m.roleIds) &&
+            this.resolveTrackedChannel(snapshot.guild, m.channel, settings) !== null,
+        );
     const liveByUser = new Map(liveMembers.map((m) => [m.user.id, m]));
 
     let closed = 0;
@@ -329,5 +417,22 @@ export class ActivityTracker {
   async handleChannelDelete(channelId: string): Promise<void> {
     this.syncedChannels.delete(channelId);
     await this.repo.markChannelDeleted(channelId);
+  }
+
+  async handleRoleUpdate(role: TrackableRoleInfo, now: number = Date.now()): Promise<void> {
+    await this.repo.upsertRole({
+      id: role.id,
+      guildId: role.guildId,
+      name: role.name,
+      color: role.color,
+      position: role.position,
+      managed: role.managed,
+      deleted: false,
+      updatedAt: now,
+    });
+  }
+
+  async handleRoleDelete(roleId: string): Promise<void> {
+    await this.repo.markRoleDeleted(roleId);
   }
 }

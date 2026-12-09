@@ -248,6 +248,53 @@ describe('Bot Commands & Components', () => {
     });
     await settingsCommand.run(statusMock.ctx);
     expect(JSON.stringify(statusMock.getLastReply())).toContain('Bot Status');
+
+    const ignoreChAdd = createMockCommandContext({
+      client,
+      command: settingsCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+      memberPermissions: [PermissionFlagsBits.ManageGuild],
+      subcommand: 'ignore-channel',
+      args: { channel: { id: 'c1', name: 'general', type: 0 }, action: 'add' },
+    });
+    await settingsCommand.run(ignoreChAdd.ctx);
+
+    const ignoreRoleAdd = createMockCommandContext({
+      client,
+      command: settingsCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+      memberPermissions: [PermissionFlagsBits.ManageGuild],
+      subcommand: 'ignore-role',
+      args: { role: { id: 'r-mute', name: 'Muted' }, action: 'add' },
+    });
+    await settingsCommand.run(ignoreRoleAdd.ctx);
+
+    const toggleTracking = createMockCommandContext({
+      client,
+      command: settingsCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+      memberPermissions: [PermissionFlagsBits.ManageGuild],
+      subcommand: 'tracking',
+      args: { feature: 'reactions', enabled: false },
+    });
+    await settingsCommand.run(toggleTracking.ctx);
+
+    const updatedSettings = await stats.getGuildSettings('g1');
+    expect(updatedSettings.ignoredChannelIds).toContain('c1');
+    expect(updatedSettings.ignoredRoleIds).toContain('r-mute');
+    expect(updatedSettings.trackReactions).toBe(false);
+
+    const statusAfter = createMockCommandContext({
+      client,
+      command: settingsCommand,
+      guild: { id: 'g1', name: 'Candy Guild' },
+      memberPermissions: [PermissionFlagsBits.ManageGuild],
+      subcommand: 'status',
+    });
+    await settingsCommand.run(statusAfter.ctx);
+    const statusJson = JSON.stringify(statusAfter.getLastReply());
+    expect(statusJson).toContain('<#c1>');
+    expect(statusJson).toContain('<@&r-mute>');
   });
 
   it('runs /help cleanly', async () => {

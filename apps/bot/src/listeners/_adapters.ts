@@ -2,7 +2,9 @@ import {
   PermissionFlagsBits,
   type Guild,
   type GuildBasedChannel,
+  type GuildMember,
   type Invite,
+  type Role,
   type TextBasedChannel,
   type User,
   type VoiceBasedChannel,
@@ -11,6 +13,7 @@ import type { Logger } from '@candystats/shared';
 import type {
   TrackableChannelInfo,
   TrackableGuildInfo,
+  TrackableRoleInfo,
   TrackableUserInfo,
 } from '../services/activity-tracker.js';
 import type { TrackableInvite } from '../services/invite-tracker.js';
@@ -48,6 +51,28 @@ export function toTrackableChannel(
     type: channel.type,
     parentId,
   };
+}
+
+export function toTrackableRole(guildId: string, role: Role): TrackableRoleInfo {
+  return {
+    id: role.id,
+    guildId,
+    name: role.name,
+    color: role.color,
+    position: role.position,
+    managed: role.managed,
+  };
+}
+
+export function extractMemberRoleIds(member: GuildMember | null | undefined): string[] {
+  if (!member) return [];
+  const ids: string[] = [];
+  for (const role of member.roles.cache.values()) {
+    if (role.id !== member.guild.id) {
+      ids.push(role.id);
+    }
+  }
+  return ids;
 }
 
 export function toTrackableInvite(guildId: string, invite: Invite): TrackableInvite {

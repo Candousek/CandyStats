@@ -1,7 +1,12 @@
 import { Events } from 'discord.js';
 import { Listener, type CandyClient } from '@candousek/candyhandler';
 import { getBotServices } from '../types.js';
-import { toTrackableChannel, toTrackableGuild, toTrackableUser } from './_adapters.js';
+import {
+  extractMemberRoleIds,
+  toTrackableChannel,
+  toTrackableGuild,
+  toTrackableUser,
+} from './_adapters.js';
 
 export const voiceStateUpdateListener = new Listener({
   name: 'stats_voice_state_update',
@@ -13,12 +18,15 @@ export const voiceStateUpdateListener = new Listener({
     const { tracker } = getBotServices(newState.client as unknown as CandyClient);
     const trackableGuild = toTrackableGuild(newState.guild);
     const trackableUser = toTrackableUser(user);
+    const oldRoleIds = extractMemberRoleIds(oldState.member);
+    const newRoleIds = extractMemberRoleIds(newState.member);
 
     await tracker.handleVoiceStateUpdate(
       {
         guild: trackableGuild,
         user: trackableUser,
         channel: oldState.channel ? toTrackableChannel(newState.guild.id, oldState.channel) : null,
+        roleIds: oldRoleIds,
         mute: Boolean(oldState.mute),
         deaf: Boolean(oldState.deaf),
       },
@@ -26,6 +34,7 @@ export const voiceStateUpdateListener = new Listener({
         guild: trackableGuild,
         user: trackableUser,
         channel: newState.channel ? toTrackableChannel(newState.guild.id, newState.channel) : null,
+        roleIds: newRoleIds,
         mute: Boolean(newState.mute),
         deaf: Boolean(newState.deaf),
       },

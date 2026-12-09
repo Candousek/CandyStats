@@ -214,4 +214,117 @@ describe('ActivityTracker', () => {
     const growth = await repo.getMemberGrowthSeries('g1', '7d', now);
     expect(growth[6]).toEqual({ day: '2026-12-09', joins: 1, leaves: 1, net: 0 });
   });
+
+  it('respects ignored channels, parent categories, ignored roles, and tracking flags', async () => {
+    const t0 = new Date('2026-12-09T11:00:00.000Z').getTime();
+    await repo.upsertGuild({ id: 'g1', name: 'Test Server' });
+
+    const ignoredChildChannel: TrackableChannelInfo = {
+      id: 'c-child',
+      guildId: 'g1',
+      name: 'ignored-cat-child',
+      type: 0,
+      parentId: 'cat-ignored',
+    };
+
+    await repo.updateGuildSettings('g1', {
+      ignoredChannelIds: ['cat-ignored', 'vc-muted-ch'],
+      ignoredRoleIds: ['r-muted'],
+    });
+    tracker.invalidateGuildSettings('g1');
+
+    // Ignored via parent category
+    await tracker.handleMessage({
+      guild,
+      author: human,
+      channel: ignoredChildChannel,
+      roleIds: [],
+      content: 'should not be counted',
+      attachmentCount: 0,
+      createdTimestamp: t0,
+    });
+    await tracker.handleReactionAdd(
+      { guild, user: human, channel: ignoredChildChannel, roleIds: [] },
+      t0,
+    );
+
+    // Ignored via role in non-ignored channel
+    await tracker.handleMessage({
+      guild,
+      author: human,
+      channel: textChannel,
+      roleIds: ['r-normal', 'r-muted'],
+      content: 'role blocked message',
+      attachmentCount: 0,
+      createdTimestamp: t0,
+    });
+    await tracker.handleReactionAdd(
+      { guild, user: human, channel: textChannel, roleIds: ['r-muted'] },
+      t0,
+    );
+
+    // Allowed message
+    await tracker.handleMessage({
+      guild,
+      author: human,
+      channel: textChannel,
+      roleIds: ['r-normal'],
+      content: 'counted message',
+      attachmentCount: 0,
+      createdTimestamp: t0,
+    });
+
+    const statsAfterMsg = await repo.getUserGuildStats('g1', 'u1', '7d', new Date(t0));
+    expect(statsAfterMsg?.messageCount).toBe(1);
+    expect(statsAfterMsg?.reactionGivenCount).toBe(0);
+
+    // Voice session starts in vc1, then user receives ignored role -> closes session cleanly
+    await tracker.handleVoiceStateUpdate(
+      { guild, user: human, channel: null, roleIds: ['r-normal'], mute: false, deaf: false },
+      { guild, user: human, channel: voiceA, roleIds: ['r-normal'], mute: false, deaf: false },
+      t0,
+    );
+    expect(await repo.getActiveVoiceSession('g1', 'u1')).not.toBeNull();
+
+    await tracker.handleVoiceStateUpdate(
+      { guild, user: human, channel: voiceA, roleIds: ['r-normal'], mute: false, deaf: false },
+      {
+        guild,
+        user: human,
+        channel: voiceA,
+        roleIds: ['r-normal', 'r-muted'],
+        mute: false,
+        deaf: false,
+      },
+      t0 + 6 * 60_000,
+    );
+    expect(await repo.getActiveVoiceSession('g1', 'u1')).toBeNull();
+
+    // Disable trackMessages and enable AFK tracking
+    await repo.updateGuildSettings('g1', {
+      trackMessages: false,
+      ignoreAfkVoice: false,
+    });
+    tracker.invalidateGuildSettings('g1');
+
+    await tracker.handleMessage({
+      guild,
+      author: human,
+      channel: textChannel,
+      roleIds: ['r-normal'],
+      content: 'feature disabled',
+      attachmentCount: 0,
+      createdTimestamp: t0 + 7 * 60_000,
+    });
+    await tracker.handleVoiceStateUpdate(
+      { guild, user: human, channel: null, roleIds: ['r-normal'], mute: false, deaf: false },
+      { guild, user: human, channel: voiceAfk, roleIds: ['r-normal'], mute: false, deaf: false },
+      t0 + 7 * 60_000,
+    );
+    expect((await repo.getActiveVoiceSession('g1', 'u1'))?.channelId).toBe('vc-afk');
+
+    const finalStats = await repo.getUserGuildStats('g1', 'u1', '7d', new Date(t0 + 8 * 60_000));
+    expect(finalStats?.messageCount).toBe(1);
+    expect(finalStats?.voiceMinutes).toBe(6);
+  });
 });
