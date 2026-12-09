@@ -87,12 +87,27 @@ DISCORD_CLIENT_SECRET=TVUJ_CLIENT_SECRET
 DISCORD_REDIRECT_URI=https://stats.example.com/api/auth/callback
 SESSION_SECRET=SEM_VLOZ_VYGENEROVANY_32B_HEX
 NEXT_PUBLIC_APP_URL=https://stats.example.com
+WEB_PORT=3000
 DEMO_MODE=false
 
 NEXT_PUBLIC_GA_MEASUREMENT_ID=
 ```
 
 > **Poznámka k `SQLITE_PATH`**: V kontejnerech je volume připojené do `/app/data`, proto nech `SQLITE_PATH=/app/data/candystats.db`. Migrace databáze probíhají automaticky při startu bota i webu.
+
+### Změna portu (pokud už port `3000` používáš)
+
+Zkontroluj na serveru, jestli na portu `3000` už něco neběží:
+
+```bash
+sudo ss -tulpn | grep :3000
+```
+
+Pokud je port obsazený (nebo chceš jiný):
+
+1. V `.env` nastav např. `WEB_PORT=3010` (uvnitř kontejneru zůstává `3000`, Docker ho jen namapuje na `127.0.0.1:3010`).
+2. V Nginx konfiguraci (`/etc/nginx/sites-available/candystats`) změň řádek `server 127.0.0.1:3000;` na `server 127.0.0.1:3010;`.
+3. `DISCORD_REDIRECT_URI` a `NEXT_PUBLIC_APP_URL` neměň — zůstávají na `https://stats.example.com` bez čísla portu, protože zvenku chodí provoz přes Nginx (`443`).
 
 ---
 
@@ -117,7 +132,7 @@ cd /opt/candystats
 docker compose up -d --build
 ```
 
-Ověř, že oba kontejnery běží a dashboard odpovídá na `127.0.0.1:3000`:
+Ověř, že oba kontejnery běží a dashboard odpovídá na zvoleném portu (výchozí `127.0.0.1:3000`, případně podle `WEB_PORT`):
 
 ```bash
 docker compose ps
@@ -125,7 +140,7 @@ docker compose logs -f --tail=50
 curl -I http://127.0.0.1:3000
 ```
 
-Očekávaný výsledek u `curl -I http://127.0.0.1:3000` je `HTTP/1.1 200 OK`.
+Očekávaný výsledek u `curl -I` je `HTTP/1.1 200 OK` (pokud používáš jiný `WEB_PORT`, nahraď `3000` svým portem).
 
 ---
 
