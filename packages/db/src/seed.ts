@@ -78,6 +78,7 @@ const SEED_GUILDS = [
   {
     id: '100000000000000001',
     name: 'Candy Dev Community',
+    icon: '/guild-icons/candy-dev.svg',
     locale: 'en',
     memberCount: 148,
     scale: 1.0,
@@ -95,6 +96,7 @@ const SEED_GUILDS = [
   {
     id: '100000000000000002',
     name: 'Prague Gaming Club',
+    icon: '/guild-icons/prague-gaming.svg',
     locale: 'cs',
     memberCount: 86,
     scale: 0.65,
@@ -170,7 +172,7 @@ export async function seedDummyData(
         .values({
           id: guildDef.id,
           name: guildDef.name,
-          icon: null,
+          icon: guildDef.icon,
           memberCount: guildDef.memberCount,
           locale: guildDef.locale,
           joinedAt,

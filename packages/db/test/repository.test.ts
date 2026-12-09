@@ -158,4 +158,45 @@ describe('StatsRepository', () => {
     expect(growth).toHaveLength(7);
     expect(growth[6]).toEqual({ day: '2026-12-09', joins: 2, leaves: 1, net: 1 });
   });
+
+  it('returns detailed channel stats, channel heatmap, top contributors, and per-user channel stats', async () => {
+    await repo.upsertGuild({ id: 'g1', name: 'Detail Guild', memberCount: 30 });
+    await repo.upsertUser({ id: 'u1', username: 'alice', globalName: 'Alice' });
+    await repo.upsertUser({ id: 'u2', username: 'bob', globalName: 'Bob' });
+    await repo.upsertChannel({ id: 't1', guildId: 'g1', name: 'general', type: 0 });
+    await repo.upsertChannel({ id: 't2', guildId: 'g1', name: 'dev', type: 0 });
+
+    const ts = new Date('2026-12-09T14:00:00.000Z').getTime();
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 't1', wordCount: 10, timestamp: ts });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u1', channelId: 't1', wordCount: 6, timestamp: ts });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u2', channelId: 't1', wordCount: 4, timestamp: ts });
+    await repo.recordMessage({ guildId: 'g1', userId: 'u2', channelId: 't2', wordCount: 5, timestamp: ts });
+
+    const chDetails = await repo.getChannelDetails('g1', 't1', '7d', now);
+    expect(chDetails?.totalMessages).toBe(3);
+    expect(chDetails?.totalWords).toBe(20);
+    expect(chDetails?.activeUsers).toBe(2);
+    expect(chDetails?.shareOfGuildMessages).toBe(75);
+
+    const chSeries = await repo.getChannelActivitySeries('g1', 't1', '7d', now);
+    expect(chSeries).toHaveLength(7);
+    expect(chSeries[6]?.messages).toBe(3);
+
+    const chHeatmap = await repo.getChannelHourlyHeatmap('g1', 't1', 30, now);
+    expect(chHeatmap).toHaveLength(168);
+    expect(chHeatmap.find((c) => c.dayOfWeek === 3 && c.hour === 14)?.messages).toBe(3);
+
+    const contributors = await repo.getChannelTopUsers('g1', 't1', { sortBy: 'messages', range: '7d', now });
+    expect(contributors.totalCount).toBe(2);
+    expect(contributors.entries[0]?.userId).toBe('u1');
+    expect(contributors.entries[0]?.messageCount).toBe(2);
+
+    const userCh = await repo.getUserChannelStats('g1', 'u1', 't1', '7d', now);
+    expect(userCh?.messageCount).toBe(2);
+    expect(userCh?.wordCount).toBe(16);
+
+    const userChSeries = await repo.getUserChannelActivitySeries('g1', 'u1', 't1', '7d', now);
+    expect(userChSeries).toHaveLength(7);
+    expect(userChSeries[6]?.messages).toBe(2);
+  });
 });

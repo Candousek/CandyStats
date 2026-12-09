@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import {
   type ActivityPoint,
+  type ChannelDetailStats,
   type ChannelRecord,
   type ChannelStatsEntry,
   type CompactionRunRecord,
@@ -12,6 +13,7 @@ import {
   type Locale,
   type MemberGrowthPoint,
   type TimeRange,
+  type UserChannelStats,
   type UserGuildStats,
   type UserRecord,
   addDaysUtc,
@@ -1999,5 +2001,544 @@ export class StatsRepository {
       .orderBy(desc(compactionRuns.id))
       .limit(Math.max(1, limit))
       .all();
+  }
+
+  async getChannelById(guildId: string, channelId: string): Promise<ChannelRecord | null> {
+    const row = this.client.db
+      .select()
+      .from(channels)
+      .where(and(eq(channels.guildId, guildId), eq(channels.id, channelId)))
+      .get();
+
+    if (!row) return null;
+    return {
+      id: row.id,
+      guildId: row.guildId,
+      name: row.name,
+      type: row.type,
+      parentId: row.parentId,
+      deleted: row.deleted === 1,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  async getChannelDetails(
+    guildId: string,
+    channelId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<ChannelDetailStats | null> {
+    const channel = await this.getChannelById(guildId, channelId);
+    if (!channel) return null;
+
+    const endDay = toDayBucket(now);
+    const startDay = getRangeStartDay(range, now);
+    const guildOverview = await this.getGuildOverview(guildId, range, now);
+
+    if (startDay !== null) {
+      const agg = this.client.db
+        .select({
+          totalMessages: sql<number>`COALESCE(SUM(${dailyActivity.messageCount}), 0)`,
+          totalWords: sql<number>`COALESCE(SUM(${dailyActivity.wordCount}), 0)`,
+          totalAttachments: sql<number>`COALESCE(SUM(${dailyActivity.attachmentCount}), 0)`,
+          totalReactions: sql<number>`COALESCE(SUM(${dailyActivity.reactionCount}), 0)`,
+          totalVoiceMinutes: sql<number>`COALESCE(SUM(${dailyActivity.voiceMinutes}), 0)`,
+          activeUsers: sql<number>`COUNT(DISTINCT ${dailyActivity.userId})`,
+        })
+        .from(dailyActivity)
+        .where(
+          and(
+            eq(dailyActivity.guildId, guildId),
+            eq(dailyActivity.channelId, channelId),
+            gte(dailyActivity.dayBucket, startDay),
+            lte(dailyActivity.dayBucket, endDay),
+          ),
+        )
+        .get();
+
+      const spanDays = Math.max(1, diffDaysUtc(startDay, endDay) + 1);
+      const totalMessages = Number(agg?.totalMessages ?? 0);
+      const totalVoiceMinutes = Number(agg?.totalVoiceMinutes ?? 0);
+
+      return {
+        guildId,
+        channel,
+        range,
+        totalMessages,
+        totalWords: Number(agg?.totalWords ?? 0),
+        totalAttachments: Number(agg?.totalAttachments ?? 0),
+        totalReactions: Number(agg?.totalReactions ?? 0),
+        totalVoiceMinutes,
+        activeUsers: Number(agg?.activeUsers ?? 0),
+        avgMessagesPerDay: Number((totalMessages / spanDays).toFixed(1)),
+        avgVoiceMinutesPerDay: Number((totalVoiceMinutes / spanDays).toFixed(1)),
+        shareOfGuildMessages:
+          guildOverview.totalMessages > 0
+            ? Number(((totalMessages / guildOverview.totalMessages) * 100).toFixed(1))
+            : 0,
+        shareOfGuildVoice:
+          guildOverview.totalVoiceMinutes > 0
+            ? Number(((totalVoiceMinutes / guildOverview.totalVoiceMinutes) * 100).toFixed(1))
+            : 0,
+      };
+    }
+
+    const totalRow = this.client.db
+      .select()
+      .from(channelTotals)
+      .where(
+        and(eq(channelTotals.guildId, guildId), eq(channelTotals.channelId, channelId)),
+      )
+      .get();
+
+    const dailyAgg = this.client.db
+      .select({
+        reactions: sql<number>`COALESCE(SUM(${dailyActivity.reactionCount}), 0)`,
+        activeUsers: sql<number>`COUNT(DISTINCT ${dailyActivity.userId})`,
+        minDay: sql<string | null>`MIN(${dailyActivity.dayBucket})`,
+      })
+      .from(dailyActivity)
+      .where(
+        and(eq(dailyActivity.guildId, guildId), eq(dailyActivity.channelId, channelId)),
+      )
+      .get();
+
+    const totalMessages = totalRow?.messageCount ?? 0;
+    const totalVoiceMinutes = totalRow?.voiceMinutes ?? 0;
+    const earliestDay = dailyAgg?.minDay ?? endDay;
+    const spanDays = Math.max(1, diffDaysUtc(earliestDay, endDay) + 1);
+
+    return {
+      guildId,
+      channel,
+      range,
+      totalMessages,
+      totalWords: totalRow?.wordCount ?? 0,
+      totalAttachments: totalRow?.attachmentCount ?? 0,
+      totalReactions: Number(dailyAgg?.reactions ?? 0),
+      totalVoiceMinutes,
+      activeUsers: Number(dailyAgg?.activeUsers ?? 0),
+      avgMessagesPerDay: Number((totalMessages / spanDays).toFixed(1)),
+      avgVoiceMinutesPerDay: Number((totalVoiceMinutes / spanDays).toFixed(1)),
+      shareOfGuildMessages:
+        guildOverview.totalMessages > 0
+          ? Number(((totalMessages / guildOverview.totalMessages) * 100).toFixed(1))
+          : 0,
+      shareOfGuildVoice:
+        guildOverview.totalVoiceMinutes > 0
+          ? Number(((totalVoiceMinutes / guildOverview.totalVoiceMinutes) * 100).toFixed(1))
+          : 0,
+    };
+  }
+
+  async getChannelActivitySeries(
+    guildId: string,
+    channelId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<ActivityPoint[]> {
+    const endDay = toDayBucket(now);
+    const startDay = getRangeStartDay(range, now);
+
+    if (startDay !== null) {
+      const rows = this.client.db
+        .select({
+          bucket: dailyActivity.dayBucket,
+          messages: sql<number>`SUM(${dailyActivity.messageCount})`,
+          words: sql<number>`SUM(${dailyActivity.wordCount})`,
+          attachments: sql<number>`SUM(${dailyActivity.attachmentCount})`,
+          reactions: sql<number>`SUM(${dailyActivity.reactionCount})`,
+          voiceMinutes: sql<number>`SUM(${dailyActivity.voiceMinutes})`,
+        })
+        .from(dailyActivity)
+        .where(
+          and(
+            eq(dailyActivity.guildId, guildId),
+            eq(dailyActivity.channelId, channelId),
+            gte(dailyActivity.dayBucket, startDay),
+            lte(dailyActivity.dayBucket, endDay),
+          ),
+        )
+        .groupBy(dailyActivity.dayBucket)
+        .all();
+
+      const map = new Map<string, ActivityPoint>();
+      for (const r of rows) {
+        map.set(r.bucket, {
+          bucket: r.bucket,
+          messages: Number(r.messages),
+          words: Number(r.words),
+          attachments: Number(r.attachments),
+          reactions: Number(r.reactions),
+          voiceMinutes: Number(r.voiceMinutes),
+        });
+      }
+
+      return enumerateDays(startDay, endDay).map(
+        (day) =>
+          map.get(day) ?? {
+            bucket: day,
+            messages: 0,
+            words: 0,
+            attachments: 0,
+            reactions: 0,
+            voiceMinutes: 0,
+          },
+      );
+    }
+
+    const monthlyRows = this.client.db
+      .select({
+        bucket: sql<string>`substr(${dailyActivity.dayBucket}, 1, 7)`,
+        messages: sql<number>`SUM(${dailyActivity.messageCount})`,
+        words: sql<number>`SUM(${dailyActivity.wordCount})`,
+        attachments: sql<number>`SUM(${dailyActivity.attachmentCount})`,
+        reactions: sql<number>`SUM(${dailyActivity.reactionCount})`,
+        voiceMinutes: sql<number>`SUM(${dailyActivity.voiceMinutes})`,
+      })
+      .from(dailyActivity)
+      .where(
+        and(eq(dailyActivity.guildId, guildId), eq(dailyActivity.channelId, channelId)),
+      )
+      .groupBy(sql`substr(${dailyActivity.dayBucket}, 1, 7)`)
+      .all();
+
+    if (monthlyRows.length === 0) return [];
+    const byMonth = new Map<string, ActivityPoint>();
+    for (const r of monthlyRows) {
+      byMonth.set(r.bucket, {
+        bucket: r.bucket,
+        messages: Number(r.messages),
+        words: Number(r.words),
+        attachments: Number(r.attachments),
+        reactions: Number(r.reactions),
+        voiceMinutes: Number(r.voiceMinutes),
+      });
+    }
+
+    const months = [...byMonth.keys()].sort();
+    const minMonth = months[0]!;
+    const currentMonth = toMonthBucket(now);
+    const endMonth =
+      months[months.length - 1]! > currentMonth ? months[months.length - 1]! : currentMonth;
+
+    return enumerateMonths(minMonth, endMonth).map(
+      (month) =>
+        byMonth.get(month) ?? {
+          bucket: month,
+          messages: 0,
+          words: 0,
+          attachments: 0,
+          reactions: 0,
+          voiceMinutes: 0,
+        },
+    );
+  }
+
+  async getChannelHourlyHeatmap(
+    guildId: string,
+    channelId: string,
+    days: number = 30,
+    now: Date = new Date(),
+  ): Promise<HeatmapCell[]> {
+    const startBucket = `${toDayBucket(addDaysUtc(now, -(Math.max(1, days) - 1)))}T00`;
+    const endBucket = `${toDayBucket(now)}T23`;
+
+    const rows = this.client.db
+      .select({
+        hourBucket: hourlyActivity.hourBucket,
+        messages: sql<number>`SUM(${hourlyActivity.messageCount})`,
+        voiceMinutes: sql<number>`SUM(${hourlyActivity.voiceMinutes})`,
+      })
+      .from(hourlyActivity)
+      .where(
+        and(
+          eq(hourlyActivity.guildId, guildId),
+          eq(hourlyActivity.channelId, channelId),
+          gte(hourlyActivity.hourBucket, startBucket),
+          lte(hourlyActivity.hourBucket, endBucket),
+        ),
+      )
+      .groupBy(hourlyActivity.hourBucket)
+      .all();
+
+    const grid = new Map<string, HeatmapCell>();
+    for (let dow = 0; dow < 7; dow += 1) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        grid.set(`${dow}:${hour}`, {
+          dayOfWeek: dow,
+          hour,
+          messages: 0,
+          voiceMinutes: 0,
+        });
+      }
+    }
+
+    for (const row of rows) {
+      const dayPart = row.hourBucket.slice(0, 10);
+      const hourPart = Number(row.hourBucket.slice(11, 13));
+      const dow = parseDayToUtcDate(dayPart).getUTCDay();
+      const cell = grid.get(`${dow}:${hourPart}`);
+      if (cell) {
+        cell.messages += Number(row.messages);
+        cell.voiceMinutes += Number(row.voiceMinutes);
+      }
+    }
+
+    return [...grid.values()];
+  }
+
+  async getChannelTopUsers(
+    guildId: string,
+    channelId: string,
+    options: LeaderboardQueryOptions = {},
+  ): Promise<LeaderboardResult> {
+    const sortBy = options.sortBy ?? 'messages';
+    const range = options.range ?? '30d';
+    const limit = Math.max(1, Math.min(100, options.limit ?? 25));
+    const offset = Math.max(0, options.offset ?? 0);
+    const now = options.now ?? new Date();
+    const startDay = getRangeStartDay(range, now);
+    const endDay = toDayBucket(now);
+
+    const whereCondition =
+      startDay === null
+        ? and(eq(dailyActivity.guildId, guildId), eq(dailyActivity.channelId, channelId))
+        : and(
+            eq(dailyActivity.guildId, guildId),
+            eq(dailyActivity.channelId, channelId),
+            gte(dailyActivity.dayBucket, startDay),
+            lte(dailyActivity.dayBucket, endDay),
+          );
+
+    const totalRow = this.client.db
+      .select({
+        count: sql<number>`COUNT(DISTINCT ${dailyActivity.userId})`,
+      })
+      .from(dailyActivity)
+      .where(whereCondition)
+      .get();
+
+    const sumMessages = sql<number>`SUM(${dailyActivity.messageCount})`;
+    const sumVoice = sql<number>`SUM(${dailyActivity.voiceMinutes})`;
+    const orderExpr = sortBy === 'voice' ? desc(sumVoice) : desc(sumMessages);
+
+    const rows = this.client.db
+      .select({
+        userId: dailyActivity.userId,
+        username: users.username,
+        globalName: users.globalName,
+        avatar: users.avatar,
+        messageCount: sumMessages,
+        wordCount: sql<number>`SUM(${dailyActivity.wordCount})`,
+        attachmentCount: sql<number>`SUM(${dailyActivity.attachmentCount})`,
+        reactionCount: sql<number>`SUM(${dailyActivity.reactionCount})`,
+        voiceMinutes: sumVoice,
+        activeDays: sql<number>`COUNT(DISTINCT ${dailyActivity.dayBucket})`,
+        currentStreak: sql<number>`COALESCE(${guildMembers.currentStreak}, 0)`,
+        longestStreak: sql<number>`COALESCE(${guildMembers.longestStreak}, 0)`,
+      })
+      .from(dailyActivity)
+      .innerJoin(users, eq(users.id, dailyActivity.userId))
+      .leftJoin(
+        guildMembers,
+        and(
+          eq(guildMembers.guildId, dailyActivity.guildId),
+          eq(guildMembers.userId, dailyActivity.userId),
+        ),
+      )
+      .where(whereCondition)
+      .groupBy(dailyActivity.userId)
+      .orderBy(orderExpr, asc(dailyActivity.userId))
+      .limit(limit)
+      .offset(offset)
+      .all();
+
+    return {
+      guildId,
+      sortBy,
+      range,
+      totalCount: Number(totalRow?.count ?? 0),
+      entries: rows.map((r, idx) => ({
+        rank: offset + idx + 1,
+        userId: r.userId,
+        username: r.username,
+        globalName: r.globalName,
+        avatar: r.avatar,
+        messageCount: Number(r.messageCount),
+        wordCount: Number(r.wordCount),
+        attachmentCount: Number(r.attachmentCount),
+        reactionCount: Number(r.reactionCount),
+        voiceMinutes: Number(r.voiceMinutes),
+        activeDays: Number(r.activeDays),
+        currentStreak: Number(r.currentStreak),
+        longestStreak: Number(r.longestStreak),
+      })),
+    };
+  }
+
+  async getUserChannelStats(
+    guildId: string,
+    userId: string,
+    channelId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<UserChannelStats | null> {
+    const channel = await this.getChannelById(guildId, channelId);
+    if (!channel) return null;
+
+    const startDay = getRangeStartDay(range, now);
+    const endDay = toDayBucket(now);
+
+    const whereCondition =
+      startDay === null
+        ? and(
+            eq(dailyActivity.guildId, guildId),
+            eq(dailyActivity.userId, userId),
+            eq(dailyActivity.channelId, channelId),
+          )
+        : and(
+            eq(dailyActivity.guildId, guildId),
+            eq(dailyActivity.userId, userId),
+            eq(dailyActivity.channelId, channelId),
+            gte(dailyActivity.dayBucket, startDay),
+            lte(dailyActivity.dayBucket, endDay),
+          );
+
+    const agg = this.client.db
+      .select({
+        messageCount: sql<number>`COALESCE(SUM(${dailyActivity.messageCount}), 0)`,
+        wordCount: sql<number>`COALESCE(SUM(${dailyActivity.wordCount}), 0)`,
+        attachmentCount: sql<number>`COALESCE(SUM(${dailyActivity.attachmentCount}), 0)`,
+        reactionCount: sql<number>`COALESCE(SUM(${dailyActivity.reactionCount}), 0)`,
+        voiceMinutes: sql<number>`COALESCE(SUM(${dailyActivity.voiceMinutes}), 0)`,
+        activeDays: sql<number>`COUNT(DISTINCT ${dailyActivity.dayBucket})`,
+      })
+      .from(dailyActivity)
+      .where(whereCondition)
+      .get();
+
+    return {
+      guildId,
+      userId,
+      channel,
+      range,
+      messageCount: Number(agg?.messageCount ?? 0),
+      wordCount: Number(agg?.wordCount ?? 0),
+      attachmentCount: Number(agg?.attachmentCount ?? 0),
+      reactionCount: Number(agg?.reactionCount ?? 0),
+      voiceMinutes: Number(agg?.voiceMinutes ?? 0),
+      activeDays: Number(agg?.activeDays ?? 0),
+    };
+  }
+
+  async getUserChannelActivitySeries(
+    guildId: string,
+    userId: string,
+    channelId: string,
+    range: TimeRange = '30d',
+    now: Date = new Date(),
+  ): Promise<ActivityPoint[]> {
+    const endDay = toDayBucket(now);
+    const startDay = getRangeStartDay(range, now);
+
+    if (startDay !== null) {
+      const rows = this.client.db
+        .select({
+          bucket: dailyActivity.dayBucket,
+          messages: sql<number>`SUM(${dailyActivity.messageCount})`,
+          words: sql<number>`SUM(${dailyActivity.wordCount})`,
+          attachments: sql<number>`SUM(${dailyActivity.attachmentCount})`,
+          reactions: sql<number>`SUM(${dailyActivity.reactionCount})`,
+          voiceMinutes: sql<number>`SUM(${dailyActivity.voiceMinutes})`,
+        })
+        .from(dailyActivity)
+        .where(
+          and(
+            eq(dailyActivity.guildId, guildId),
+            eq(dailyActivity.userId, userId),
+            eq(dailyActivity.channelId, channelId),
+            gte(dailyActivity.dayBucket, startDay),
+            lte(dailyActivity.dayBucket, endDay),
+          ),
+        )
+        .groupBy(dailyActivity.dayBucket)
+        .all();
+
+      const map = new Map<string, ActivityPoint>();
+      for (const r of rows) {
+        map.set(r.bucket, {
+          bucket: r.bucket,
+          messages: Number(r.messages),
+          words: Number(r.words),
+          attachments: Number(r.attachments),
+          reactions: Number(r.reactions),
+          voiceMinutes: Number(r.voiceMinutes),
+        });
+      }
+
+      return enumerateDays(startDay, endDay).map(
+        (day) =>
+          map.get(day) ?? {
+            bucket: day,
+            messages: 0,
+            words: 0,
+            attachments: 0,
+            reactions: 0,
+            voiceMinutes: 0,
+          },
+      );
+    }
+
+    const monthlyRows = this.client.db
+      .select({
+        bucket: sql<string>`substr(${dailyActivity.dayBucket}, 1, 7)`,
+        messages: sql<number>`SUM(${dailyActivity.messageCount})`,
+        words: sql<number>`SUM(${dailyActivity.wordCount})`,
+        attachments: sql<number>`SUM(${dailyActivity.attachmentCount})`,
+        reactions: sql<number>`SUM(${dailyActivity.reactionCount})`,
+        voiceMinutes: sql<number>`SUM(${dailyActivity.voiceMinutes})`,
+      })
+      .from(dailyActivity)
+      .where(
+        and(
+          eq(dailyActivity.guildId, guildId),
+          eq(dailyActivity.userId, userId),
+          eq(dailyActivity.channelId, channelId),
+        ),
+      )
+      .groupBy(sql`substr(${dailyActivity.dayBucket}, 1, 7)`)
+      .all();
+
+    if (monthlyRows.length === 0) return [];
+    const byMonth = new Map<string, ActivityPoint>();
+    for (const r of monthlyRows) {
+      byMonth.set(r.bucket, {
+        bucket: r.bucket,
+        messages: Number(r.messages),
+        words: Number(r.words),
+        attachments: Number(r.attachments),
+        reactions: Number(r.reactions),
+        voiceMinutes: Number(r.voiceMinutes),
+      });
+    }
+
+    const months = [...byMonth.keys()].sort();
+    const minMonth = months[0]!;
+    const currentMonth = toMonthBucket(now);
+    const endMonth =
+      months[months.length - 1]! > currentMonth ? months[months.length - 1]! : currentMonth;
+
+    return enumerateMonths(minMonth, endMonth).map(
+      (month) =>
+        byMonth.get(month) ?? {
+          bucket: month,
+          messages: 0,
+          words: 0,
+          attachments: 0,
+          reactions: 0,
+          voiceMinutes: 0,
+        },
+    );
   }
 }

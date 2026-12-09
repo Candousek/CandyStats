@@ -147,3 +147,32 @@ export interface CompactionResult {
 export interface CompactionRunRecord extends CompactionResult {
   id: number;
 }
+
+export interface ChannelDetailStats {
+  guildId: string;
+  channel: ChannelRecord;
+  range: import('./time.js').TimeRange;
+  totalMessages: number;
+  totalWords: number;
+  totalAttachments: number;
+  totalReactions: number;
+  totalVoiceMinutes: number;
+  activeUsers: number;
+  avgMessagesPerDay: number;
+  avgVoiceMinutesPerDay: number;
+  shareOfGuildMessages: number;
+  shareOfGuildVoice: number;
+}
+
+export interface UserChannelStats {
+  guildId: string;
+  userId: string;
+  channel: ChannelRecord;
+  range: import('./time.js').TimeRange;
+  messageCount: number;
+  wordCount: number;
+  attachmentCount: number;
+  reactionCount: number;
+  voiceMinutes: number;
+  activeDays: number;
+}
