@@ -47,7 +47,7 @@ COPY --from=builder --chown=node:node /app/packages ./packages
 FROM runtime-base AS bot
 COPY --from=builder --chown=node:node /app/apps/bot ./apps/bot
 USER node
-CMD ["/app/node_modules/.bin/tsx", "apps/bot/src/index.ts"]
+CMD ["/app/node_modules/.bin/tsx", "--tsconfig", "/app/apps/bot/tsconfig.json", "apps/bot/src/index.ts"]
 
 FROM runtime-base AS web
 COPY --from=builder --chown=node:node /app/apps/web ./apps/web
