@@ -118,7 +118,7 @@ describe('Bot Commands & Components', () => {
     expect(reply.embeds).toBeUndefined();
     const serialized = JSON.stringify(reply);
     expect(serialized).toContain('User Statistics');
-    expect(serialized).toContain('stats:range::u1::7d');
+    expect(serialized).toContain('stats:range:u1:7d');
 
     const csMock = createMockCommandContext({
       client,
@@ -148,14 +148,19 @@ describe('Bot Commands & Components', () => {
     expect(serialized).toContain('Server Overview');
     expect(serialized).toContain('#general');
     expect(serialized).toContain('Lounge');
+    expect(serialized).toContain('server:range:7d');
+
+    const serverMatch = serverRangeComponent.match('server:range:7d');
+    expect(serverMatch.matched).toBe(true);
+    expect(serverMatch.params).toEqual({ range: '7d' });
 
     const btnMock = createMockComponentContext({
       client,
       component: serverRangeComponent,
       type: ComponentType.Button,
       guild: { id: 'g1', name: 'Candy Guild' },
-      customId: 'server:range::7d',
-      params: { range: '7d' },
+      customId: 'server:range:7d',
+      params: serverMatch.params,
     });
 
     await serverRangeComponent.run(btnMock.ctx);
@@ -165,13 +170,17 @@ describe('Bot Commands & Components', () => {
 
   it('handles stats:range button updates', async () => {
     const client = makeClient();
+    const statsMatch = statsRangeComponent.match('stats:range:u1:all');
+    expect(statsMatch.matched).toBe(true);
+    expect(statsMatch.params).toEqual({ userId: 'u1', range: 'all' });
+
     const btnMock = createMockComponentContext({
       client,
       component: statsRangeComponent,
       type: ComponentType.Button,
       guild: { id: 'g1', name: 'Candy Guild' },
-      customId: 'stats:range::u1::all',
-      params: { userId: 'u1', range: 'all' },
+      customId: 'stats:range:u1:all',
+      params: statsMatch.params,
     });
 
     await statsRangeComponent.run(btnMock.ctx);

@@ -117,7 +117,7 @@ export function renderUserStatsView(
       <ActionRow>
         {VALID_RANGES.map((r) => (
           <Button
-            customId={`stats:range::${stats.userId}::${r}`}
+            customId={`stats:range:${stats.userId}:${r}`}
             style={r === range ? ButtonStyle.Primary : ButtonStyle.Secondary}
             disabled={r === range}
           >
@@ -187,7 +187,7 @@ export function renderServerOverviewView(
       <ActionRow>
         {VALID_RANGES.map((r) => (
           <Button
-            customId={`server:range::${r}`}
+            customId={`server:range:${r}`}
             style={r === range ? ButtonStyle.Primary : ButtonStyle.Secondary}
             disabled={r === range}
           >
