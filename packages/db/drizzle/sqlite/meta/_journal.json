@@ -43,6 +43,13 @@
       "when": 1796822494660,
       "tag": "0005_real_lizard",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797283875270,
+      "tag": "0006_mighty_jocasta",
+      "breakpoints": true
     }
   ]
 }

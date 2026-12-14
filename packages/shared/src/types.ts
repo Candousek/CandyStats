@@ -277,6 +277,7 @@ export interface GuildSettings {
   ignoreAfkVoice: boolean;
   ignoredChannelIds: string[];
   ignoredRoleIds: string[];
+  adminRoleIds: string[];
   updatedAt: number;
 }
 
@@ -289,6 +290,7 @@ export interface UpdateGuildSettingsInput {
   ignoreAfkVoice?: boolean;
   ignoredChannelIds?: string[];
   ignoredRoleIds?: string[];
+  adminRoleIds?: string[];
 }
 
 export interface EmojiInput {

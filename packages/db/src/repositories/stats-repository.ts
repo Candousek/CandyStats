@@ -51,6 +51,7 @@ import {
   compactionRuns,
   dailyActivity,
   dailyEmojiReactions,
+  guildAdminRoles,
   guildBlocklist,
   guildIgnoredChannels,
   guildIgnoredRoles,
@@ -3264,6 +3265,17 @@ export class StatsRepository {
     }));
   }
 
+  async getGuildAdminRoleIds(guildId: string): Promise<string[]> {
+    const rows = this.client.db
+      .select({ roleId: guildAdminRoles.roleId })
+      .from(guildAdminRoles)
+      .where(eq(guildAdminRoles.guildId, guildId))
+      .orderBy(asc(guildAdminRoles.roleId))
+      .all();
+
+    return rows.map((r) => r.roleId);
+  }
+
   async getGuildSettings(guildId: string): Promise<GuildSettings> {
     const guildRow = this.client.db
       .select({ locale: guilds.locale, updatedAt: guilds.updatedAt })
@@ -3287,6 +3299,12 @@ export class StatsRepository {
       .where(eq(guildIgnoredRoles.guildId, guildId))
       .orderBy(asc(guildIgnoredRoles.roleId))
       .all();
+    const adminRoleRows = this.client.db
+      .select({ roleId: guildAdminRoles.roleId })
+      .from(guildAdminRoles)
+      .where(eq(guildAdminRoles.guildId, guildId))
+      .orderBy(asc(guildAdminRoles.roleId))
+      .all();
 
     return {
       guildId,
@@ -3298,6 +3316,7 @@ export class StatsRepository {
       ignoreAfkVoice: settingsRow ? settingsRow.ignoreAfkVoice === 1 : true,
       ignoredChannelIds: ignoredChRows.map((r) => r.channelId),
       ignoredRoleIds: ignoredRoleRows.map((r) => r.roleId),
+      adminRoleIds: adminRoleRows.map((r) => r.roleId),
       updatedAt: settingsRow?.updatedAt ?? guildRow?.updatedAt ?? 0,
     };
   }
@@ -3375,6 +3394,20 @@ export class StatsRepository {
         if (deduped.length > 0) {
           this.client.db
             .insert(guildIgnoredRoles)
+            .values(deduped.map((roleId) => ({ guildId, roleId, createdAt: now })))
+            .run();
+        }
+      }
+
+      if (input.adminRoleIds !== undefined) {
+        const deduped = [...new Set(input.adminRoleIds.map((id) => id.trim()).filter(Boolean))];
+        this.client.db
+          .delete(guildAdminRoles)
+          .where(eq(guildAdminRoles.guildId, guildId))
+          .run();
+        if (deduped.length > 0) {
+          this.client.db
+            .insert(guildAdminRoles)
             .values(deduped.map((roleId) => ({ guildId, roleId, createdAt: now })))
             .run();
         }

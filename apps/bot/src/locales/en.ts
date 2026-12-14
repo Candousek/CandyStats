@@ -88,6 +88,7 @@ export const enLocale: LocaleDictionary = {
     statusTracking: 'Tracking',
     statusIgnoredChannels: 'Ignored channels',
     statusIgnoredRoles: 'Ignored roles',
+    statusAdminRoles: 'Dashboard admin roles',
     statusMessages: 'Tracked messages (30d)',
     statusVoice: 'Tracked voice (30d)',
     statusRetention: 'Retention policy',

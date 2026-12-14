@@ -29,7 +29,39 @@ import {
   isPresetTimeRange,
   parseCustomTimeRange,
 } from '@candystats/shared';
-import type { UserSession } from './session.js';
+import { fetchGuildMemberRoleIds } from './discord-oauth.js';
+import type { SessionGuild, UserSession } from './session.js';
+
+export type MemberRolesResolver = (guildId: string, userId: string) => Promise<string[]>;
+
+export interface GuildAccessLevel {
+  canViewServer: boolean;
+  canManageSettings: boolean;
+}
+
+export async function resolveGuildAccess(options: {
+  repo: StatsRepository;
+  session: UserSession;
+  sessionGuild: SessionGuild;
+  resolveMemberRoleIds?: MemberRolesResolver;
+}): Promise<GuildAccessLevel> {
+  const { repo, session, sessionGuild, resolveMemberRoleIds } = options;
+  if (sessionGuild.isAdmin) {
+    return { canViewServer: true, canManageSettings: true };
+  }
+
+  const adminRoleIds = await repo.getGuildAdminRoleIds(sessionGuild.id);
+  if (adminRoleIds.length === 0) {
+    return { canViewServer: false, canManageSettings: false };
+  }
+
+  const memberRoles = await (resolveMemberRoleIds ?? fetchGuildMemberRoleIds)(
+    sessionGuild.id,
+    session.user.id,
+  );
+  const hasAdminRole = memberRoles.some((id) => adminRoleIds.includes(id));
+  return { canViewServer: hasAdminRole, canManageSettings: false };
+}
 
 export class AccessError extends Error {
   constructor(
@@ -114,6 +146,7 @@ export async function loadDashboardPayload(options: {
   sortBy?: LeaderboardSortBy;
   channelType?: 'all' | 'text' | 'voice';
   now?: Date;
+  resolveMemberRoleIds?: MemberRolesResolver;
 }): Promise<DashboardPayload> {
   const {
     repo,
@@ -123,6 +156,7 @@ export async function loadDashboardPayload(options: {
     sortBy = 'messages',
     channelType = 'all',
     now = new Date(),
+    resolveMemberRoleIds,
   } = options;
 
   const sessionGuild = session.guilds.find((g) => g.id === guildId);
@@ -143,6 +177,13 @@ export async function loadDashboardPayload(options: {
     icon: dbGuild.icon ?? sessionGuild.icon,
   };
 
+  const access = await resolveGuildAccess({
+    repo,
+    session,
+    sessionGuild,
+    resolveMemberRoleIds,
+  });
+
   const [personalStats, personalDeltas, personalSeries, personalChannels, personalEmojis] = await Promise.all([
     repo.getUserGuildStats(guildId, session.user.id, range, now),
     repo.getUserGuildDeltas(guildId, session.user.id, range, now),
@@ -151,7 +192,7 @@ export async function loadDashboardPayload(options: {
     repo.getUserTopEmojis(guildId, session.user.id, range, 10, now),
   ]);
 
-  if (!sessionGuild.isAdmin) {
+  if (!access.canViewServer) {
     return {
       role: 'member',
       guild,
@@ -181,9 +222,7 @@ export async function loadDashboardPayload(options: {
     invites,
     topEmojis,
     compactionRuns,
-    guildSettings,
-    guildChannels,
-    guildRoles,
+    settingsPayload,
   ] = await Promise.all([
     repo.getGuildOverview(guildId, range, now),
     repo.getGuildOverviewDeltas(guildId, range, now),
@@ -195,9 +234,17 @@ export async function loadDashboardPayload(options: {
     repo.getGuildInviteSummary(guildId, range, now),
     repo.getGuildTopEmojis(guildId, range, 12, now),
     repo.getRecentCompactionRuns(5),
-    repo.getGuildSettings(guildId),
-    repo.getGuildChannels(guildId),
-    repo.getGuildRoles(guildId),
+    access.canManageSettings
+      ? Promise.all([
+          repo.getGuildSettings(guildId),
+          repo.getGuildChannels(guildId),
+          repo.getGuildRoles(guildId),
+        ]).then(([settings, guildChannels, guildRoles]) => ({
+          settings,
+          channels: guildChannels,
+          roles: guildRoles,
+        }))
+      : Promise.resolve(null),
   ]);
 
   return {
@@ -225,11 +272,7 @@ export async function loadDashboardPayload(options: {
       topEmojis,
       compactionRuns,
     },
-    settingsPayload: {
-      settings: guildSettings,
-      channels: guildChannels,
-      roles: guildRoles,
-    },
+    settingsPayload,
   };
 }
 
@@ -251,8 +294,17 @@ export async function loadUserDetailPayload(options: {
   userId: string;
   range?: TimeRange;
   now?: Date;
+  resolveMemberRoleIds?: MemberRolesResolver;
 }): Promise<UserDetailPayload> {
-  const { repo, session, guildId, userId, range = '30d', now = new Date() } = options;
+  const {
+    repo,
+    session,
+    guildId,
+    userId,
+    range = '30d',
+    now = new Date(),
+    resolveMemberRoleIds,
+  } = options;
 
   const sessionGuild = session.guilds.find((g) => g.id === guildId);
   if (!sessionGuild) {
@@ -272,7 +324,14 @@ export async function loadUserDetailPayload(options: {
     icon: dbGuild.icon ?? sessionGuild.icon,
   };
 
-  if (!sessionGuild.isAdmin && userId !== session.user.id) {
+  const access = await resolveGuildAccess({
+    repo,
+    session,
+    sessionGuild,
+    resolveMemberRoleIds,
+  });
+
+  if (!access.canViewServer && userId !== session.user.id) {
     throw new AccessError(403, 'You can only view your own statistics on this server.');
   }
 
@@ -289,7 +348,7 @@ export async function loadUserDetailPayload(options: {
   }
 
   return {
-    role: sessionGuild.isAdmin ? 'admin' : 'member',
+    role: access.canViewServer ? 'admin' : 'member',
     guild,
     range,
     userStats,
@@ -328,6 +387,7 @@ export async function loadChannelDetailPayload(options: {
   range?: TimeRange;
   sortBy?: LeaderboardSortBy;
   now?: Date;
+  resolveMemberRoleIds?: MemberRolesResolver;
 }): Promise<ChannelDetailPayload> {
   const {
     repo,
@@ -337,6 +397,7 @@ export async function loadChannelDetailPayload(options: {
     range = '30d',
     sortBy = 'messages',
     now = new Date(),
+    resolveMemberRoleIds,
   } = options;
 
   const sessionGuild = session.guilds.find((g) => g.id === guildId);
@@ -362,12 +423,19 @@ export async function loadChannelDetailPayload(options: {
     throw new AccessError(404, 'Channel not found on this server.');
   }
 
+  const access = await resolveGuildAccess({
+    repo,
+    session,
+    sessionGuild,
+    resolveMemberRoleIds,
+  });
+
   const [personalStats, personalSeries] = await Promise.all([
     repo.getUserChannelStats(guildId, session.user.id, channelId, range, now),
     repo.getUserChannelActivitySeries(guildId, session.user.id, channelId, range, now),
   ]);
 
-  if (!sessionGuild.isAdmin) {
+  if (!access.canViewServer) {
     return {
       role: 'member',
       guild,
@@ -479,6 +547,10 @@ export function validateGuildSettingsPatch(raw: unknown): UpdateGuildSettingsInp
 
   if (obj.ignoredRoleIds !== undefined) {
     patch.ignoredRoleIds = validateSnowflakeList(obj.ignoredRoleIds, 'ignoredRoleIds');
+  }
+
+  if (obj.adminRoleIds !== undefined) {
+    patch.adminRoleIds = validateSnowflakeList(obj.adminRoleIds, 'adminRoleIds');
   }
 
   return patch;

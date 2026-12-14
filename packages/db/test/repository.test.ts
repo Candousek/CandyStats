@@ -315,6 +315,7 @@ describe('StatsRepository', () => {
       ignoreAfkVoice: true,
       ignoredChannelIds: [],
       ignoredRoleIds: [],
+      adminRoleIds: [],
     });
 
     const updated = await repo.updateGuildSettings('g1', {
@@ -323,6 +324,7 @@ describe('StatsRepository', () => {
       ignoreAfkVoice: false,
       ignoredChannelIds: ['c2', 'c2', ' 999999999999999999 '],
       ignoredRoleIds: ['r1'],
+      adminRoleIds: ['r-mod', 'r-mod', ' r-lead '],
     });
     expect(updated.locale).toBe('cs');
     expect(updated.trackReactions).toBe(false);
@@ -330,10 +332,17 @@ describe('StatsRepository', () => {
     expect(updated.ignoreAfkVoice).toBe(false);
     expect(updated.ignoredChannelIds).toEqual(['999999999999999999', 'c2']);
     expect(updated.ignoredRoleIds).toEqual(['r1']);
+    expect(updated.adminRoleIds).toEqual(['r-lead', 'r-mod']);
+    expect(await repo.getGuildAdminRoleIds('g1')).toEqual(['r-lead', 'r-mod']);
 
     const reloaded = await repo.getGuildSettings('g1');
     expect(reloaded.locale).toBe('cs');
     expect(reloaded.ignoredChannelIds).toEqual(['999999999999999999', 'c2']);
+    expect(reloaded.adminRoleIds).toEqual(['r-lead', 'r-mod']);
+
+    const cleared = await repo.updateGuildSettings('g1', { adminRoleIds: [] });
+    expect(cleared.adminRoleIds).toEqual([]);
+    expect(await repo.getGuildAdminRoleIds('g1')).toEqual([]);
 
     expect(await repo.addIgnoredChannel('g1', 'c1')).toBe(true);
     expect(await repo.addIgnoredChannel('g1', 'c1')).toBe(false);

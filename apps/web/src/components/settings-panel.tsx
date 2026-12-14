@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Hash, Plus, RotateCcw, Save, Volume2, X } from 'lucide-react';
-import type { GuildSettings } from '@candystats/shared';
+import type { GuildRoleEntry, GuildSettings } from '@candystats/shared';
 import type { WebDictionary } from '@/lib/i18n';
 import type { GuildSettingsPayload } from '@/lib/rbac';
 
@@ -30,7 +30,149 @@ function isDirty(draft: GuildSettings, base: GuildSettings): boolean {
     draft.trackInvites !== base.trackInvites ||
     draft.ignoreAfkVoice !== base.ignoreAfkVoice ||
     !listsEqual(draft.ignoredChannelIds, base.ignoredChannelIds) ||
-    !listsEqual(draft.ignoredRoleIds, base.ignoredRoleIds)
+    !listsEqual(draft.ignoredRoleIds, base.ignoredRoleIds) ||
+    !listsEqual(draft.adminRoleIds, base.adminRoleIds)
+  );
+}
+
+type IdListField = 'ignoredChannelIds' | 'ignoredRoleIds' | 'adminRoleIds';
+
+function RoleChecklistCard({
+  title,
+  hint,
+  selectedIds,
+  roles,
+  t,
+  onToggle,
+  onAddCustom,
+}: {
+  title: string;
+  hint: string;
+  selectedIds: string[];
+  roles: GuildRoleEntry[];
+  t: WebDictionary['dashboard']['settings'];
+  onToggle: (id: string) => void;
+  onAddCustom: (id: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [customId, setCustomId] = useState('');
+
+  const knownIds = useMemo(() => new Set(roles.map((r) => r.id)), [roles]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return roles;
+    return roles.filter((r) => r.name.toLowerCase().includes(q) || r.id.includes(q));
+  }, [roles, query]);
+  const customIds = useMemo(
+    () => selectedIds.filter((id) => !knownIds.has(id)),
+    [selectedIds, knownIds],
+  );
+
+  return (
+    <section className="card card-padded stack-md">
+      <div className="row-between">
+        <div>
+          <h3 className="card-title">{title}</h3>
+          <p className="card-subtitle">{hint}</p>
+        </div>
+        <span className="badge mono">{selectedIds.length}</span>
+      </div>
+
+      <input
+        type="search"
+        className="input"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t.searchRolesPlaceholder}
+        aria-label={`${title}: ${t.searchRolesPlaceholder}`}
+      />
+
+      <div className="checklist-box">
+        {filtered.length === 0 ? (
+          <div className="muted" style={{ padding: '0.6rem', fontSize: '0.8rem' }}>
+            {t.noRolesMatch}
+          </div>
+        ) : (
+          filtered.map((role) => {
+            const checked = selectedIds.includes(role.id);
+            return (
+              <label key={role.id} className="checklist-item" data-checked={checked}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => onToggle(role.id)}
+                />
+                <span
+                  className="role-dot"
+                  style={{ backgroundColor: formatRoleHex(role.color) }}
+                />
+                <span style={{ fontSize: '0.82rem', fontWeight: 500 }}>@{role.name}</span>
+                {role.managed && (
+                  <span className="badge mono" style={{ fontSize: '0.68rem' }}>
+                    {t.managedTag}
+                  </span>
+                )}
+                <span className="muted mono" style={{ fontSize: '0.7rem', marginLeft: 'auto' }}>
+                  {role.id}
+                </span>
+              </label>
+            );
+          })
+        )}
+      </div>
+
+      <form
+        className="row-gap"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const trimmed = customId.trim();
+          if (!SNOWFLAKE_RE.test(trimmed)) return;
+          onAddCustom(trimmed);
+          setCustomId('');
+        }}
+      >
+        <input
+          type="text"
+          className="input mono"
+          style={{ flex: 1, minWidth: 0 }}
+          value={customId}
+          onChange={(e) => setCustomId(e.target.value)}
+          placeholder={t.customRoleIdPlaceholder}
+          aria-label={`${title}: ${t.customRoleIdPlaceholder}`}
+        />
+        <button
+          type="submit"
+          className="btn"
+          disabled={!SNOWFLAKE_RE.test(customId.trim())}
+        >
+          <Plus size={14} />
+          <span>{t.addCustomId}</span>
+        </button>
+      </form>
+
+      {customIds.length > 0 && (
+        <div className="stack-sm">
+          <div className="muted" style={{ fontSize: '0.74rem' }}>
+            {t.customIdsLabel}
+          </div>
+          <div className="row-gap">
+            {customIds.map((id) => (
+              <span key={id} className="badge mono row-gap" style={{ gap: '0.35rem' }}>
+                <span>{id}</span>
+                <button
+                  type="button"
+                  className="chip-remove"
+                  onClick={() => onToggle(id)}
+                  aria-label={`${t.remove} ${id}`}
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -49,9 +191,7 @@ export function SettingsPanel({
   const [savedSnapshot, setSavedSnapshot] = useState<GuildSettings>(initialData.settings);
   const [draft, setDraft] = useState<GuildSettings>(initialData.settings);
   const [channelQuery, setChannelQuery] = useState('');
-  const [roleQuery, setRoleQuery] = useState('');
   const [customChannelId, setCustomChannelId] = useState('');
-  const [customRoleId, setCustomRoleId] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
@@ -60,10 +200,6 @@ export function SettingsPanel({
   const knownChannelIds = useMemo(
     () => new Set(initialData.channels.map((c) => c.id)),
     [initialData.channels],
-  );
-  const knownRoleIds = useMemo(
-    () => new Set(initialData.roles.map((r) => r.id)),
-    [initialData.roles],
   );
 
   const filteredChannels = useMemo(() => {
@@ -74,24 +210,12 @@ export function SettingsPanel({
     );
   }, [initialData.channels, channelQuery]);
 
-  const filteredRoles = useMemo(() => {
-    const q = roleQuery.trim().toLowerCase();
-    if (!q) return initialData.roles;
-    return initialData.roles.filter(
-      (r) => r.name.toLowerCase().includes(q) || r.id.includes(q),
-    );
-  }, [initialData.roles, roleQuery]);
-
   const customChannels = useMemo(
     () => draft.ignoredChannelIds.filter((id) => !knownChannelIds.has(id)),
     [draft.ignoredChannelIds, knownChannelIds],
   );
-  const customRoles = useMemo(
-    () => draft.ignoredRoleIds.filter((id) => !knownRoleIds.has(id)),
-    [draft.ignoredRoleIds, knownRoleIds],
-  );
 
-  const toggleId = (field: 'ignoredChannelIds' | 'ignoredRoleIds', id: string) => {
+  const toggleId = (field: IdListField, id: string) => {
     setStatus(null);
     setDraft((prev) => {
       const exists = prev[field].includes(id);
@@ -103,9 +227,9 @@ export function SettingsPanel({
   };
 
   const addCustom = (
-    field: 'ignoredChannelIds' | 'ignoredRoleIds',
+    field: IdListField,
     rawValue: string,
-    clear: () => void,
+    clear?: () => void,
   ) => {
     const trimmed = rawValue.trim();
     if (!SNOWFLAKE_RE.test(trimmed)) return;
@@ -115,7 +239,7 @@ export function SettingsPanel({
         ? prev
         : { ...prev, [field]: [...prev[field], trimmed] },
     );
-    clear();
+    clear?.();
   };
 
   const handleReset = () => {
@@ -139,6 +263,7 @@ export function SettingsPanel({
           ignoreAfkVoice: draft.ignoreAfkVoice,
           ignoredChannelIds: draft.ignoredChannelIds,
           ignoredRoleIds: draft.ignoredRoleIds,
+          adminRoleIds: draft.adminRoleIds,
         }),
       });
       const data = (await res.json()) as GuildSettingsPayload & { error?: string };
@@ -372,108 +497,26 @@ export function SettingsPanel({
           )}
         </section>
 
-        <section className="card card-padded stack-md">
-          <div className="row-between">
-            <div>
-              <h3 className="card-title">{t.ignoredRolesTitle}</h3>
-              <p className="card-subtitle">{t.ignoredRolesHint}</p>
-            </div>
-            <span className="badge mono">{draft.ignoredRoleIds.length}</span>
-          </div>
-
-          <input
-            type="search"
-            className="input"
-            value={roleQuery}
-            onChange={(e) => setRoleQuery(e.target.value)}
-            placeholder={t.searchRolesPlaceholder}
-            aria-label={t.searchRolesPlaceholder}
-          />
-
-          <div className="checklist-box">
-            {filteredRoles.length === 0 ? (
-              <div className="muted" style={{ padding: '0.6rem', fontSize: '0.8rem' }}>
-                {t.noRolesMatch}
-              </div>
-            ) : (
-              filteredRoles.map((role) => {
-                const checked = draft.ignoredRoleIds.includes(role.id);
-                return (
-                  <label key={role.id} className="checklist-item" data-checked={checked}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleId('ignoredRoleIds', role.id)}
-                    />
-                    <span
-                      className="role-dot"
-                      style={{ backgroundColor: formatRoleHex(role.color) }}
-                    />
-                    <span style={{ fontSize: '0.82rem', fontWeight: 500 }}>@{role.name}</span>
-                    {role.managed && (
-                      <span className="badge mono" style={{ fontSize: '0.68rem' }}>
-                        {t.managedTag}
-                      </span>
-                    )}
-                    <span className="muted mono" style={{ fontSize: '0.7rem', marginLeft: 'auto' }}>
-                      {role.id}
-                    </span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-
-          <form
-            className="row-gap"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addCustom('ignoredRoleIds', customRoleId, () => setCustomRoleId(''));
-            }}
-          >
-            <input
-              type="text"
-              className="input mono"
-              style={{ flex: 1, minWidth: 0 }}
-              value={customRoleId}
-              onChange={(e) => setCustomRoleId(e.target.value)}
-              placeholder={t.customRoleIdPlaceholder}
-              aria-label={t.customRoleIdPlaceholder}
-            />
-            <button
-              type="submit"
-              className="btn"
-              disabled={!SNOWFLAKE_RE.test(customRoleId.trim())}
-            >
-              <Plus size={14} />
-              <span>{t.addCustomId}</span>
-            </button>
-          </form>
-
-          {customRoles.length > 0 && (
-            <div className="stack-sm">
-              <div className="muted" style={{ fontSize: '0.74rem' }}>
-                {t.customIdsLabel}
-              </div>
-              <div className="row-gap">
-                {customRoles.map((id) => (
-                  <span key={id} className="badge mono row-gap" style={{ gap: '0.35rem' }}>
-                    <span>{id}</span>
-                    <button
-                      type="button"
-                      className="chip-remove"
-                      onClick={() => toggleId('ignoredRoleIds', id)}
-                      aria-label={`${t.remove} ${id}`}
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
+        <RoleChecklistCard
+          title={t.ignoredRolesTitle}
+          hint={t.ignoredRolesHint}
+          selectedIds={draft.ignoredRoleIds}
+          roles={initialData.roles}
+          t={t}
+          onToggle={(id) => toggleId('ignoredRoleIds', id)}
+          onAddCustom={(id) => addCustom('ignoredRoleIds', id)}
+        />
       </div>
+
+      <RoleChecklistCard
+        title={t.adminRolesTitle}
+        hint={t.adminRolesHint}
+        selectedIds={draft.adminRoleIds}
+        roles={initialData.roles}
+        t={t}
+        onToggle={(id) => toggleId('adminRoleIds', id)}
+        onAddCustom={(id) => addCustom('adminRoleIds', id)}
+      />
     </div>
   );
 }

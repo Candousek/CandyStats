@@ -256,12 +256,17 @@ export const settingsCommand = new Command({
       settings.ignoredRoleIds.length > 0
         ? settings.ignoredRoleIds.map((id) => `<@&${id}>`).join(', ')
         : ctx.t('common.none');
+    const adminRoleText =
+      settings.adminRoleIds.length > 0
+        ? settings.adminRoleIds.map((id) => `<@&${id}>`).join(', ')
+        : ctx.t('common.none');
 
     const lines = [
       `**${ctx.t('settings.statusLanguage')}:** \`${settings.locale}\``,
       `**${ctx.t('settings.statusTracking')}:** ${trackingSummary}`,
       `**${ctx.t('settings.statusIgnoredChannels')}:** ${ignoredChText}`,
       `**${ctx.t('settings.statusIgnoredRoles')}:** ${ignoredRoleText}`,
+      `**${ctx.t('settings.statusAdminRoles')}:** ${adminRoleText}`,
       `**${ctx.t('settings.statusMessages')}:** \`${formatNumber(overview.totalMessages)}\``,
       `**${ctx.t('settings.statusVoice')}:** \`${formatMinutes(overview.totalVoiceMinutes)}\``,
       `**${ctx.t('settings.statusRetention')}:** ${ctx.t('settings.statusRetentionValue', {

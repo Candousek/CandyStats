@@ -340,6 +340,21 @@ export const guildIgnoredRoles = sqliteTable(
   ],
 );
 
+export const guildAdminRoles = sqliteTable(
+  'guild_admin_roles',
+  {
+    guildId: text('guild_id')
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    roleId: text('role_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.roleId] }),
+    index('guild_admin_roles_guild_idx').on(table.guildId),
+  ],
+);
+
 export const dailyEmojiReactions = sqliteTable(
   'daily_emoji_reactions',
   {

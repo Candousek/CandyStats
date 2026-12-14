@@ -348,6 +348,21 @@ export const guildIgnoredRoles = mysqlTable(
   ],
 );
 
+export const guildAdminRoles = mysqlTable(
+  'guild_admin_roles',
+  {
+    guildId: varchar('guild_id', { length: 32 })
+      .notNull()
+      .references(() => guilds.id, { onDelete: 'cascade' }),
+    roleId: varchar('role_id', { length: 32 }).notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.guildId, table.roleId] }),
+    index('guild_admin_roles_guild_idx').on(table.guildId),
+  ],
+);
+
 export const dailyEmojiReactions = mysqlTable(
   'daily_emoji_reactions',
   {

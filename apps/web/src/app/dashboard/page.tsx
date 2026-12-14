@@ -6,6 +6,7 @@ import { GuildIcon } from '@/components/guild-icon';
 import { getStatsRepository } from '@/lib/db';
 import { buildBotInviteUrl } from '@/lib/discord-oauth';
 import { getDictionary, getLocaleFromCookies } from '@/lib/i18n';
+import { resolveGuildAccess } from '@/lib/rbac';
 import { getServerSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,19 @@ export default async function DashboardServerPickerPage() {
   const guildIds = session.guilds.map((g) => g.id);
   const trackedGuilds = await repo.listGuilds(guildIds);
   const sessionGuildMap = new Map(session.guilds.map((g) => [g.id, g]));
+  const accessEntries = await Promise.all(
+    trackedGuilds.map(async (guild) => {
+      const membership = sessionGuildMap.get(guild.id);
+      if (!membership) return [guild.id, false] as const;
+      const access = await resolveGuildAccess({
+        repo,
+        session,
+        sessionGuild: membership,
+      });
+      return [guild.id, access.canViewServer] as const;
+    }),
+  );
+  const guildAdminViewMap = new Map(accessEntries);
   const botInviteUrl = buildBotInviteUrl();
 
   return (
@@ -48,7 +62,7 @@ export default async function DashboardServerPickerPage() {
         <div className="guild-grid">
           {trackedGuilds.map((guild) => {
             const membership = sessionGuildMap.get(guild.id);
-            const isAdmin = Boolean(membership?.isAdmin);
+            const isAdmin = Boolean(guildAdminViewMap.get(guild.id));
             const iconHashOrPath = guild.icon ?? membership?.icon ?? null;
 
             return (

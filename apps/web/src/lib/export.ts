@@ -1,6 +1,6 @@
 import type { StatsRepository } from '@candystats/db';
 import { formatTimeRangeFilename, type LeaderboardSortBy, type TimeRange } from '@candystats/shared';
-import { AccessError } from './rbac.js';
+import { AccessError, type MemberRolesResolver, resolveGuildAccess } from './rbac.js';
 import type { UserSession } from './session.js';
 
 export type ExportDataset = 'leaderboard' | 'channels' | 'activity' | 'invites' | 'personal';
@@ -53,6 +53,7 @@ export async function buildExportResponse(options: {
   sortBy?: LeaderboardSortBy;
   channelType?: 'all' | 'text' | 'voice';
   now?: Date;
+  resolveMemberRoleIds?: MemberRolesResolver;
 }): Promise<{ contentType: string; filename: string; body: string }> {
   const {
     repo,
@@ -64,6 +65,7 @@ export async function buildExportResponse(options: {
     sortBy = 'messages',
     channelType = 'all',
     now = new Date(),
+    resolveMemberRoleIds,
   } = options;
 
   const sessionGuild = session.guilds.find((g) => g.id === guildId);
@@ -80,8 +82,16 @@ export async function buildExportResponse(options: {
     throw new AccessError(404, 'This server is not tracked by CandyStats.');
   }
 
-  if (dataset !== 'personal' && !sessionGuild.isAdmin) {
-    throw new AccessError(403, 'Only server administrators can export server-wide datasets.');
+  if (dataset !== 'personal') {
+    const access = await resolveGuildAccess({
+      repo,
+      session,
+      sessionGuild,
+      resolveMemberRoleIds,
+    });
+    if (!access.canViewServer) {
+      throw new AccessError(403, 'Only server administrators can export server-wide datasets.');
+    }
   }
 
   const filename = `candystats-${guildId}-${dataset}-${formatTimeRangeFilename(range)}.${format}`;

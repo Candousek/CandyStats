@@ -88,6 +88,7 @@ export const csLocale: LocaleDictionary = {
     statusTracking: 'Sledování',
     statusIgnoredChannels: 'Ignorované kanály',
     statusIgnoredRoles: 'Ignorované role',
+    statusAdminRoles: 'Admin role dashboardu',
     statusMessages: 'Sledované zprávy (30d)',
     statusVoice: 'Sledovaný voice (30d)',
     statusRetention: 'Horizont uchování',

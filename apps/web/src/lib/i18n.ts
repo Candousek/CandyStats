@@ -193,6 +193,8 @@ export interface WebDictionary {
       ignoredChannelsHint: string;
       ignoredRolesTitle: string;
       ignoredRolesHint: string;
+      adminRolesTitle: string;
+      adminRolesHint: string;
       searchChannelsPlaceholder: string;
       searchRolesPlaceholder: string;
       noChannelsMatch: string;
@@ -459,6 +461,8 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         ignoredChannelsHint: 'Messages, reactions, and voice sessions in selected channels are not recorded.',
         ignoredRolesTitle: 'Ignored Roles',
         ignoredRolesHint: 'Members holding any selected role are excluded from tracking (e.g. Bots, Muted).',
+        adminRolesTitle: 'Dashboard Admin Roles',
+        adminRolesHint: 'Members holding any selected role can view full server statistics and exports. Editing server settings still requires Discord Administrator or Manage Server permission.',
         searchChannelsPlaceholder: 'Filter channels...',
         searchRolesPlaceholder: 'Filter roles...',
         noChannelsMatch: 'No channels match your filter.',
@@ -723,6 +727,8 @@ export const webDictionaries: Record<Locale, WebDictionary> = {
         ignoredChannelsHint: 'Zprávy, reakce a voice relace ve vybraných kanálech se nebudou ukládat.',
         ignoredRolesTitle: 'Ignorované role',
         ignoredRolesHint: 'Členové s vybranou rolí jsou vyřazeni ze sledování (např. Bots, Muted).',
+        adminRolesTitle: 'Admin role pro dashboard',
+        adminRolesHint: 'Členové s vybranou rolí uvidí kompletní statistiky serveru a exporty. Změna nastavení serveru dál vyžaduje Discord oprávnění Administrátor nebo Spravovat server.',
         searchChannelsPlaceholder: 'Filtrovat kanály...',
         searchRolesPlaceholder: 'Filtrovat role...',
         noChannelsMatch: 'Žádný kanál neodpovídá filtru.',

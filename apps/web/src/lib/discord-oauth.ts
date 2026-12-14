@@ -153,6 +153,72 @@ export async function fetchDiscordProfileAndGuilds(
   };
 }
 
+const MEMBER_ROLE_CACHE_TTL_MS = 60_000;
+const globalRoleCache = globalThis as unknown as {
+  __candystatsMemberRolesCache?: Map<string, { roleIds: string[]; expiresAt: number }>;
+};
+
+function getMemberRolesCache() {
+  if (!globalRoleCache.__candystatsMemberRolesCache) {
+    globalRoleCache.__candystatsMemberRolesCache = new Map();
+  }
+  return globalRoleCache.__candystatsMemberRolesCache;
+}
+
+export function clearMemberRolesCache(): void {
+  globalRoleCache.__candystatsMemberRolesCache?.clear();
+}
+
+export async function fetchGuildMemberRoleIds(
+  guildId: string,
+  userId: string,
+): Promise<string[]> {
+  const token = process.env.DISCORD_TOKEN?.trim();
+  if (!token) return [];
+
+  const cache = getMemberRolesCache();
+  const key = `${guildId}:${userId}`;
+  const now = Date.now();
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.roleIds;
+  }
+
+  if (cache.size > 1000) {
+    for (const [k, entry] of cache.entries()) {
+      if (entry.expiresAt <= now) cache.delete(k);
+    }
+    if (cache.size > 1000) {
+      cache.clear();
+    }
+  }
+
+  try {
+    const res = await fetch(
+      `${DISCORD_API_BASE}/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}`,
+      { headers: { Authorization: `Bot ${token}` } },
+    );
+
+    if (res.status === 404) {
+      cache.set(key, { roleIds: [], expiresAt: now + MEMBER_ROLE_CACHE_TTL_MS });
+      return [];
+    }
+
+    if (!res.ok) {
+      return [];
+    }
+
+    const data = (await res.json()) as { roles?: unknown };
+    const roleIds = Array.isArray(data.roles)
+      ? data.roles.filter((r): r is string => typeof r === 'string')
+      : [];
+    cache.set(key, { roleIds, expiresAt: now + MEMBER_ROLE_CACHE_TTL_MS });
+    return roleIds;
+  } catch {
+    return [];
+  }
+}
+
 export async function leaveGuildViaDiscordApi(
   guildId: string,
 ): Promise<{ leftViaDiscord: boolean; status?: number }> {
